@@ -1,5 +1,5 @@
 import {authenticatedClient} from '../../../lib/supabase/server'
-import {planner} from '../../model'
+import {planner,initialPlan,onboardingSchema,stamp} from '../../model'
 
 export async function PUT(req:Request){
  const {client,user}=await authenticatedClient()
@@ -17,4 +17,21 @@ export async function PUT(req:Request){
   .eq('owner',user.id).eq('version',version).select('version').maybeSingle()
  if(error){console.error('Plan save failed',error.code);return new Response(null,{status:500})}
  return new Response(null,{status:row?204:409})
+}
+
+// Creation is idempotent: an existing plan (including another tab's) is never replaced.
+export async function POST(req:Request){
+ const {client,user}=await authenticatedClient()
+ if(!client||!user)return new Response(null,{status:401})
+ if(!req.headers.get('content-type')?.startsWith('application/json'))return new Response(null,{status:415})
+ let body:unknown
+ try{body=await req.json()}catch{return new Response(null,{status:400})}
+ const checked=onboardingSchema.safeParse(body)
+ if(!checked.success)return new Response(null,{status:400})
+ const displayName=user.user_metadata?.full_name||user.user_metadata?.name
+ const name=typeof displayName==='string'&&displayName.trim()?displayName.trim().slice(0,45):'Student'
+ const initial=initialPlan(stamp(),checked.data.primaryGoal,checked.data.examDate,name,()=>crypto.randomUUID())
+ const {error}=await client.from('plans').upsert({owner:user.id,version:1,data:initial},{onConflict:'owner',ignoreDuplicates:true})
+ if(error){console.error('Plan creation failed',error.code);return new Response(null,{status:500})}
+ return new Response(null,{status:204})
 }

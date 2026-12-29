@@ -2,14 +2,14 @@
 
 **Every Step Counts**
 
-Sopaan108 is a study planner for B.Tech CSE students balancing GATE 2027, coding practice and campus placements.
+Sopaan108 is a study planner for B.Tech CSE students balancing GATE, coding practice and campus placements.
 
 - GATE, DSA and placements dashboards, study sessions, goals, deadlines and notes
 - Daily practice, progress and time comparisons, weekly timetable and study streaks
 - Habit check-ins, count/measure goals, heatmaps and journal photo attachments
 - Spaced revision suggestions with editable 1, 3, 7 and 21-day intervals
 - Mock-test scores, score trend chart, weak subjects and mistake tags
-- Editable GATE countdown and reminders with calendar export
+- Goal-based onboarding, editable target countdown and reminders with calendar export
 - Responsive layout, original logo, dark/light/system appearance
 
 ## Tech stack
@@ -21,10 +21,10 @@ Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. 
 ### 1. Supabase
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard).
-2. Open **SQL Editor** and run the entire [initial migration](supabase/migrations/20261229000000_initial.sql). It creates the `plans` table, enables row-level security and creates a private `journal` bucket with user-folder policies. It is safe to rerun in a fresh dedicated project.
-3. Open the project's **Connect** dialog or **Settings → API Keys**. Copy the project URL and its publishable key (legacy anon key is also supported). Do not use or share the secret or service-role key.
+2. Open **SQL Editor**. If this is a fresh project, run the [initial migration](supabase/migrations/20261229000000_initial.sql). For both new and existing projects, run the additive [account-deletion migration](supabase/migrations/20261229010000_account_deletion.sql). It adds a deletion marker and restrictive write checks without changing existing plans or photos.
+3. Open the project's **Connect** dialog or **Settings → API Keys**. Copy the project URL and its publishable key (legacy anon key is also supported). Never put a secret or service-role key in a NEXT_PUBLIC_ variable.
 4. In **Authentication → URL Configuration**, set Site URL to your deployed Vercel origin. Add allowed redirect URLs for `https://YOUR-VERCEL-DOMAIN/auth/callback` and `http://localhost:3000/auth/callback`. Also allow those URLs with `?next=/reset-password` appended for password recovery. Use exact origins for preview deployments you intend to test.
-5. Email signup and password login work with the Supabase email provider. Leave email confirmation enabled. Ensure the confirmation and recovery templates use Supabase's standard confirmation URL and test them in the same browser that initiated the flow. Configure your own SMTP provider for production email delivery.
+5. Email signup and password login work with the Supabase email provider. Leave email confirmation enabled. Keep the confirmation template using Supabase's standard confirmation URL. For password recovery, follow the email template instructions below. Configure your own SMTP provider for production email delivery.
 6. Optional Google sign-in: follow [Supabase's Google OAuth configuration guide](https://supabase.com/docs/guides/auth/social-login/auth-google). Create a Google OAuth web application, put the Supabase callback URL (`https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`) in Google's authorized redirect URIs and enable Google with the client ID and secret in Supabase. The app includes the Google button. Until Google is configured, use email sign-in.
 
 ### 2. Vercel
@@ -36,8 +36,9 @@ Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. 
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | The project URL from Supabase |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key from Supabase |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key (or existing `SUPABASE_SERVICE_ROLE_KEY` instead) for account deletion |
 
-   Apply to Production and to Preview if needed. These are public client configuration values. The security boundary is the authenticated session and Supabase RLS. No server secret is required.
+   Apply to Production and to Preview if needed. These are public client configuration values. The security boundary is the authenticated session and Supabase RLS. Only the NEXT_PUBLIC_ variables are client-visible; the deletion key must be a server-only Secret. If the existing Supabase integration already provides SUPABASE_SERVICE_ROLE_KEY, do not duplicate it.
 3. Under **Build and Deployment**, use Next.js, the repository root directory, `npm run build`, and the default Next.js output directory. The checked-in `vercel.json` sets the framework, build and install commands. Clear any prior Output Directory override (such as `dist`).
 4. Redeploy the latest commit. Next.js generates `.next/routes-manifest.json`. If the Supabase variables are missing, the deployment renders a setup screen until the variables are added and the project rebuilt.
 5. Test by signing up, confirming email, signing in, adding a topic or completing a habit, refreshing, and checking that the change persisted. Test journal image upload and sign out. Data is separate for each account.
@@ -51,7 +52,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-Fill in the two Supabase settings, set up the migration and auth redirects above, then:
+Fill in the Supabase settings, set up the migration and auth redirects above, then:
 
 ```sh
 npm run dev
@@ -68,6 +69,30 @@ npm start
 
 ## Data and migration from the original Sites app
 
-The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. A new Supabase account receives the same sample planner and habits as a new user of the Sites app. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
+The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. New Supabase accounts choose their preparation goal and target date; existing Supabase plans keep their data and retain their GATE countdown fallback. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
 
-Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. No privileged Supabase key is needed in the app.
+Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. Only the authenticated account-deletion server route uses a privileged key. The key must never appear in client code, screenshots or commits.
+
+## New features: configuration and acceptance tests
+
+### Sign-in and onboarding
+- Open /login on desktop and mobile, sign in with email, test the password visibility and theme buttons, and check the secondary Create account button.
+- After confirmation or first Google sign-in, choose GATE, placements, coding or another exam and a target date. Custom exams begin empty; add a topic and subject using the editor. Known tracks get editable unscheduled sample topics.
+- Use Settings to change goal/date. Existing items (including completed items, mock tests, revisions, habits and journal photos) remain untouched. Adding suggested topics is optional and deduplicated. The stable Other exams track retains earlier custom-exam work. Existing plans need no onboarding or data rewrite. The legacy exam date is retained as a fallback, not a verified official schedule.
+- Test independently with a previous account containing progress. The existing version-checking mechanism remains in use.
+
+### Password recovery
+In Supabase Authentication → URL Configuration, keep your exact production Site URL and existing callback allowlist. Add the exact callback plus query `?next=/reset-password` for production and any trusted test origins.
+In Authentication → Email Templates → Reset password, keep the default template for same-browser PKCE recovery, or (recommended for cross-browser recovery) use a one-time token hash link:
+
+```html
+<h2>Reset your Sopaan108 password</h2>
+<p>Use this link to choose a new password.</p>
+<p><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+```
+
+Use the actual deployed Site URL in Supabase. For development, use a separate test project or an appropriate Site URL. The app supports both the standard same-browser PKCE and the token-hash recovery callback. If using email link scanners or SMTP click tracking, disable link rewriting/check how one-time links are handled. Reset links are governed by Supabase's configured expiry; after a valid callback the app allows 15 minutes to set the password. Test the email delivery, valid link, password mismatch, weak password, link reuse, expiry, and sign-in with the new password. The app suppresses account-specific errors for failed sign-in and does not bypass Supabase's duplicate-email protection.
+
+### Account deletion and privacy
+Run the account-deletion migration before enabling the server-only key in Vercel, then redeploy. The route refuses to delete if the admin credential or migration is missing. Use **a disposable test account**: create tasks, notes and habits and upload a journal photo, then Settings → Delete my account, type DELETE, and confirm. Verify that the user, plan row and journal files are gone and a second test account remains unaffected. If deletion is interrupted, retry from the same account; new plan/photo writes remain blocked while deletion is pending. Backups, exported files and provider logs are not handled by the in-app deletion process.
+The public /privacy page is based on source behavior. Before making it public, review the marked unknowns (privacy contact, applicable requirements, provider setup, retention, backups, and regions) and update the notice with verified details.

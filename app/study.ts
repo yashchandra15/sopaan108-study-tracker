@@ -1,6 +1,6 @@
-import {shift,at,mistakeTags,type Item} from './model'
+import {shift,at,mistakeTags,legacyTargetDate,type Item} from './model'
 
-export const examDefault='2027-02-06'
+export const examDefault=legacyTargetDate
 export const intervals=[1,3,7,21]
 export const suggested=(base:string)=>intervals.map(n=>shift(base,n))
 export const diffDays=(date:string,today:string)=>(at(date).getTime()-at(today).getTime())/86400000

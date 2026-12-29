@@ -3,15 +3,15 @@ import {Bell, CalendarPlus, ChevronRight, Pencil, Plus, Trash2, Hourglass, Trend
 import {fmt,groups,mistakeTags,shift,type Item,type Mistake} from './model'
 import {intervals,suggested,results,scorePercent,calendar,reminders,diffDays} from './study'
 
-export function FocusBar({date,today,events,open}:{date:string,today:string,events:ReturnType<typeof reminders>,open:(m:string)=>void}){
+export function FocusBar({title,date,today,events,open}:{title:string,date:string,today:string,events:ReturnType<typeof reminders>,open:(m:string)=>void}){
  const days=diffDays(date,today)
  const late=events.filter(e=>e.date<today).length
  const due=events.filter(e=>e.date===today).length
  const soon=events.filter(e=>e.date>today&&e.date<=shift(today,7)).length
  const summary=[late&&late+' overdue',due&&due+' today',soon&&soon+' in next 7 days'].filter(Boolean).join(' · ')
  return <div className="focusbar panel">
-  <button className="c0" onClick={()=>open('exam')}><span className="focus-icon"><Hourglass/></span><span><b>GATE 2027</b><small>{fmt(date,{day:'numeric',month:'short',year:'numeric'})}</small></span>
-  <span className="remaining">{days>0?days+(days===1?' day':' days')+' left':days===0?'Exam today':'Exam passed'}</span><Pencil/></button>
+  <button className="c0" onClick={()=>open('exam')}><span className="focus-icon"><Hourglass/></span><span><b>{title}</b><small>{fmt(date,{day:'numeric',month:'short',year:'numeric'})}</small></span>
+  <span className="remaining">{days>0?days+(days===1?' day':' days')+' left':days===0?'Target today':'Target passed'}</span><Pencil/></button>
   <button className="c1" onClick={()=>open('alerts')}><span className="focus-icon"><Bell/></span><span><b>Reminders</b><small>{summary||'Nothing due this week'}</small></span><ChevronRight/></button>
  </div>
 }
@@ -50,7 +50,7 @@ export function Dates({base,setBase,dates,update}:{base:string,setBase:(d:string
  </div>
 }
 
-export function MockFields({item,patch,today}:{item:Item,patch:(p:Partial<Item>)=>void,today:string}){
+export function MockFields({item,patch,today,subjects=[]}:{subjects?:string[],item:Item,patch:(p:Partial<Item>)=>void,today:string}){
  const errors=item.mistakes||[]
  function change(k:number,p:Partial<Mistake>){patch({mistakes:errors.map((e,j)=>k===j?{...e,...p}:e)})}
  function setScore(score:string){
@@ -62,7 +62,7 @@ export function MockFields({item,patch,today}:{item:Item,patch:(p:Partial<Item>)
  <small>Entering a score marks this mock completed. Check the completion date below.</small>
  <div className="between"><h3>Mistake tags</h3><button className="link" type="button" disabled={errors.length>=100} onClick={()=>patch({mistakes:[...errors,{subject:item.group,tag:'Concept',count:1}]})}><Plus/>Add mistake</button></div>
  {!errors.length&&<small>Log mistakes by subject to see which areas need revision.</small>}
- <datalist id="mistake-subjects">{Array.from(new Set([...groups[item.track],...groups[0]])).map(g=><option key={g}>{g}</option>)}</datalist>
+ <datalist id="mistake-subjects">{Array.from(new Set([...groups[item.track],...(item.track===3?[]:groups[0]),...subjects])).map(g=><option key={g}>{g}</option>)}</datalist>
  {errors.map((m,k)=><div key={k} className="mistake">
  <div className="between"><label>Weak subject<input maxLength={85} list="mistake-subjects" required value={m.subject} onChange={e=>change(k,{subject:e.target.value})} placeholder="e.g. DBMS"/></label>
  <button type="button" className="icon" aria-label={'Remove mistake '+(k+1)} onClick={()=>patch({mistakes:errors.filter((_,j)=>j!==k)})}><Trash2/></button></div>

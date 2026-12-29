@@ -69,3 +69,84 @@ test('Sopaan108 API routes enforce authenticated ownership and version checks',a
  assert.equal((await journal.GET(request)).status,404)
  assert.equal((await journal.GET(new Request(url+'/api/journal?id=../foo'))).status,404)
 })
+
+const {POST:createPlan}=require(join(root,'app/api/planner/route.ts'))
+test('onboarding creates only own account plan and cannot overwrite an existing plan',async()=>{
+ const create=(primaryGoal,examDate)=>new Request(url+'/api/planner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({primaryGoal,examDate,owner:'other-user'})})
+ session={client:null,user:null}
+ assert.equal((await createPlan(create({kind:'gate'},'2027-02-06'))).status,401)
+ let stored
+ const client={from(table){assert.equal(table,'plans');return {async upsert(row,options){
+  assert.equal(row.owner,owner)
+  assert.deepEqual(options,{onConflict:'owner',ignoreDuplicates:true})
+  stored??=row.data
+  return {error:null}
+ }}}}
+ session={client,user:{id:owner,user_metadata:{full_name:'Test Student'}}}
+ assert.equal((await createPlan(create({kind:'custom',name:'CAT'},'2027-11-30'))).status,204)
+ assert.equal(stored.name,'Test Student')
+ assert.deepEqual(stored.items,[])
+ assert.equal((await createPlan(create({kind:'gate'},'2027-02-06'))).status,204)
+ assert.equal(stored.primaryGoal.kind,'custom')
+ assert.equal((await createPlan(create({kind:'custom',name:''},'2027-11-30'))).status,400)
+})
+let admin
+require.cache[require.resolve(join(root,'lib/supabase/admin.ts'))]={exports:{adminClient:()=>admin},loaded:true}
+const account=require(join(root,'app/api/account/route.ts'))
+const removeAccount=(body={confirmation:'DELETE'},headers={})=>new Request(url+'/api/account',{method:'DELETE',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
+test('account removal fails closed, ignores foreign IDs, and deletes photos before Auth',async()=>{
+ session={client:null,user:null}
+ assert.equal((await account.DELETE(removeAccount())).status,401)
+ session={client:{auth:{signOut:async()=>({error:null})}},user:{id:owner}}
+ assert.equal((await account.DELETE(removeAccount({confirmation:'DELETE',owner:'someone-else'}))).status,400)
+ assert.equal((await account.DELETE(removeAccount({confirmation:'delete'}))).status,400)
+ assert.equal((await account.DELETE(removeAccount(undefined,{'sec-fetch-site':'cross-site'}))).status,403)
+ admin=null
+ assert.equal((await account.DELETE(removeAccount())).status,503)
+ const paths=[owner+'/nested/old.jpg',owner+'/new.jpg'],seen=[]
+ let markerFails=true
+ admin={
+  async rpc(fn,args){
+   assert.deepEqual(args,{account_id:owner})
+   seen.push(fn)
+   if(fn==='sopaan_begin_account_deletion')return {error:markerFails?{code:'missing'}:null}
+   assert.equal(fn,'sopaan_account_journal_keys');return {data:paths.map(name=>({name})),error:null}
+  },
+  storage:{from(bucket){assert.equal(bucket,'journal');return {async remove(keys){seen.push('storage');assert.deepEqual(keys,paths);paths.length=0;return {error:null}}}}},
+  auth:{admin:{async deleteUser(id,soft){seen.push('auth');assert.equal(id,owner);assert.equal(soft,false);assert.equal(paths.length,0);return {error:null}}}}
+ }
+ assert.equal((await account.DELETE(removeAccount())).status,503)
+ assert.deepEqual(seen,['sopaan_begin_account_deletion'])
+ markerFails=false
+ assert.equal((await account.DELETE(removeAccount())).status,204)
+ assert.deepEqual(seen.slice(1),['sopaan_begin_account_deletion','sopaan_account_journal_keys','storage','sopaan_account_journal_keys','auth'])
+})
+test('account deletion never deletes foreign paths or Auth when storage cleanup fails',async()=>{
+ let deleted=false
+ admin={
+  async rpc(fn){return fn==='sopaan_begin_account_deletion'?{error:null}:{error:null,data:[{name:'other-owner/photo.jpg'}]}},
+  storage:{from(){throw Error('must not delete')}},auth:{admin:{deleteUser(){deleted=true}}}
+ }
+ assert.equal((await account.DELETE(removeAccount())).status,503)
+ assert.equal(deleted,false)
+})
+
+let cookieValue,cleared
+require.cache[require.resolve('next/headers')]={exports:{cookies:async()=>({get:()=>cookieValue?{value:cookieValue}:undefined,set(name,value,options){assert.equal(name,'sopaan-password-recovery');assert.equal(options.maxAge,0);cleared=true;cookieValue=undefined}})},loaded:true}
+const passwordApi=require(join(root,'app/api/auth/password/route.ts'))
+const reset=(password,headers={})=>new Request(url+'/api/auth/password',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({password})})
+test('password update requires the signed-in recovery account and clears the recovery state',async()=>{
+ const updates=[]
+ session={client:{auth:{async updateUser(input){updates.push(input.password);return {error:null}},async signOut(){return {error:null}}}},user:{id:owner}}
+ cookieValue=undefined
+ assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,401)
+ cookieValue='other-user'
+ assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,401)
+ cookieValue=owner
+ assert.equal((await passwordApi.POST(reset('new-strong-password',{'sec-fetch-site':'cross-site'}))).status,403)
+ assert.equal((await passwordApi.POST(reset('tiny'))).status,400)
+ assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,204)
+ assert.deepEqual(updates,['new-strong-password'])
+ assert.equal(cleared,true)
+ assert.equal((await passwordApi.POST(reset('another-password'))).status,401)
+})

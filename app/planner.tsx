@@ -4,25 +4,28 @@ import {LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,B
 import {Habits,HabitStrip} from './habits'
 import {ThemeToggle, AppearanceSettings} from './appearance'
 import {FocusBar,Alerts,Dates,MockFields,MockCharts} from './insights'
-import {suggested,examDefault,scorePercent,reminders} from './study'
+import {suggested,scorePercent,reminders} from './study'
 import Art from './art'
 import Brand from './brand'
+import {GoalFields,readGoal} from './goal-fields'
 import {SignOut} from './login/auth-form'
-import {categories,short,kinds,groups,blank,stamp,fmt,shift,week,duration,streak,scheduled,order,priority,at,type Kind,type Item,type Plan} from './model'
-const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","GATE subjects","DSA & Coding","Placements","Mock tests","Revision queue","Habit tracker"]
-const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Flame]
+import {categories,short,kinds,groups,blank,stamp,fmt,shift,week,duration,streak,scheduled,order,priority,at,goalOf,goalTitle,goalTrack,targetOf,targetDateSchema,suggestedTopics,type Kind,type Item,type Plan} from './model'
+const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","GATE subjects","DSA & Coding","Placements","Mock tests","Revision queue","Habit tracker","Other exams"]
+const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Flame,BookOpen]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
 const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
 const dd=(s:string)=>at(s).getUTCDate()
 const newId=()=>crypto.randomUUID()
 const studied=(i:Item)=>scheduled(i)||i.kind==='Session'
-const trackLabel=['topics','problems','skills']
+const trackLabel=['topics','problems','skills','topics']
+const trackPage=(t:number)=>t===3?10:t+4
+const isTrackPage=(p:number)=>(p>=4&&p<=6)||p===10
 const minutes=(n:number)=>n<60?n+' min':duration(n)
 const timeText=(t:string)=>t?((+t.slice(0,2)%12)||12)+t.slice(2)+(+t.slice(0,2)>=12?' PM':' AM'):''
-function Legend(){return <div className="legend">{short.map((s,t)=><span key={s}><b className={'bg'+t}/>{s}</span>)}</div>}
+function Legend({showOther}:{showOther:boolean}){return <div className="legend">{short.map((s,t)=>(t!==3||showOther)&&<span key={s}><b className={'bg'+t}/>{s}</span>)}</div>}
 function Select({value,options,change,label}:{value:string,options:string[],change:(s:string)=>void,label:string}){return <div className="select"><select value={value} onChange={e=>change(e.target.value)} aria-label={label}>{options.map(s=><option key={s}>{s}</option>)}</select><ChevronDown size={15}/></div>}
-function Chart({days,items,open}:{days:string[],items:Item[],open:(d:string)=>void}){
+function Chart({days,items,open,showOther}:{showOther:boolean,days:string[],items:Item[],open:(d:string)=>void}){
  const [mode,setMode]=useState("Planned")
  const planned=mode==="Planned"
  const daily=days.map(d=>categories.map((_,t)=>sum(items.filter(i=>i.track===t&&(planned?scheduled(i)&&i.date===d:studied(i)&&i.done===d)).map(i=>planned?i.minutes:i.actual))))
@@ -36,17 +39,18 @@ function Chart({days,items,open}:{days:string[],items:Item[],open:(d:string)=>vo
  <span className="tooltip">{dayName(days[k])} · {duration(totals[k])}</span>
  {values.map((v,t)=><i key={t} className={'bg'+t} style={{height:100*v/(240*step)+'%'}}/>)}<small>{dayName(days[k])}</small></button>)}
  {!sum(totals)&&<span className="nochart">No hours {planned?'planned':'logged'} yet</span>}
- </div><Legend/></section>
+ </div><Legend showOther={showOther}/></section>
 }
-function Compare({items,days}:{items:Item[],days:string[]}){
+function Compare({items,days,showOther}:{items:Item[],days:string[],showOther:boolean}){
  const [mode,setMode]=useState("Planned")
  const planned=mode==='Planned'
- const values=[0,1].map(t=>sum(items.filter(i=>!!t===!!i.track&&(planned?scheduled(i)&&days.includes(i.date):studied(i)&&days.includes(i.done))).map(i=>planned?i.minutes:i.actual)))
- const total=sum(values),part=total?Math.round(values[0]/total*100):0
+ const tracks=showOther?[{label:'GATE',color:0,tracks:[0]},{label:'Coding',color:1,tracks:[1]},{label:'Placements',color:2,tracks:[2]},{label:'Other exams',color:3,tracks:[3]}]:[{label:'GATE',color:0,tracks:[0]},{label:'Placements',color:2,tracks:[1,2]}]
+ const values=tracks.map(t=>sum(items.filter(i=>t.tracks.includes(i.track)&&(planned?scheduled(i)&&days.includes(i.date):studied(i)&&days.includes(i.done))).map(i=>planned?i.minutes:i.actual)))
+ const total=sum(values)
  return <section className="panel balance"><div className="between"><h2>Prep balance</h2><Select label="Compare preparation" value={mode} change={setMode} options={["Planned","Logged"]}/></div>
- <p className="muted">Weekly split · DSA counts towards placements</p>
- <div className="split">{values.map((n,k)=><div key={k}><span><b className={'bg'+(k*2)}/>{k?'Placements':'GATE'}</span><strong>{duration(n)} <small>{total?(k?100-part:part):0}%</small></strong></div>)}</div>
- <div className="meter"><i className="bg0" style={{width:part+'%'}}/><i className="bg2" style={{width:(total?100-part:0)+'%'}}/></div></section>
+ <p className="muted">{showOther?'Weekly split across preparation tracks':'Weekly split · DSA counts towards placements'}</p>
+ <div className={'split '+(showOther?'split-four':'')}>{tracks.map((t,k)=><div key={t.color}><span><b className={'bg'+t.color}/>{t.label}</span><strong>{duration(values[k])} <small>{total?Math.round(values[k]/total*100):0}%</small></strong></div>)}</div>
+ <div className="meter">{tracks.map((t,k)=><i key={t.color} className={'bg'+t.color} style={{width:(total?values[k]/total*100:0)+'%'}}/>)}</div></section>
 }
 export default function Planner({initial,version,todayKey,hour}:{initial:Plan,version:number,todayKey:string,hour:number}){
  const [plan,setPlan]=useState(initial),[today,setToday]=useState(todayKey),[day,setDay]=useState(todayKey)
@@ -64,7 +68,9 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  const queue=items.filter(i=>i.kind==='Revision'&&!i.done).sort((a,b)=>a.date.localeCompare(b.date)||order(a,b))
  const events=reminders(items)
  const active=day===today
- const track=page>=4&&page<=6?page-4:0
+ const activeGoal=goalOf(plan),primaryTrack=goalTrack(activeGoal),showOther=primaryTrack===3||items.some(i=>i.track===3)||!!plan.habits?.some(h=>h.link==='exam')
+ const track=page===10?3:isTrackPage(page)?page-4:primaryTrack
+ const availableCategories=showOther?categories:categories.slice(0,3)
  const isNew=!items.some(i=>i.id===edit?.id)
  const defaultKind:Kind=page===7?'Mock test':page===8?'Revision':page===3?'Goal':'Topic'
  useEffect(()=>{const id=setInterval(()=>{let d=stamp();if(d!==today){if(active)setDay(d);setToday(d)}},30000);return ()=>clearInterval(id)},[today,active])
@@ -89,6 +95,15 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
   show({...blank('Revision',i.track,shift(d,1),newId()),title:i.title,notes:i.notes,group:i.group})
   setPrompt(auto);suggest(d)
  }
+ async function deleteAccount(confirmation:string){
+  if(saving)return
+  setSaving(true);setError('')
+  try{
+   const r=await fetch('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})})
+   if(!r.ok){const result=await r.json().catch(()=>null);setError(result?.message||'Could not delete the account. Try again.');return}
+   window.location.replace('/login?deleted=1')
+  }catch{setError('Could not confirm deletion. Check your connection and try signing in again or retry.')}finally{setSaving(false)}
+ }
  async function save(data:Plan,msg:string,after?:()=>void){
   if(saving)return
   setError('');setSaving(true)
@@ -110,14 +125,21 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
   const form=new FormData(e.currentTarget)
+  if(modal==='delete-account'){void deleteAccount(String(form.get('confirmation')));return}
   if(modal==='exam'){
-   save({...plan,examDate:String(form.get('examDate'))},'Countdown updated');return
+   const date=targetDateSchema.safeParse(form.get('examDate'));if(!date.success)return setError('Choose a valid target date.')
+   save({...plan,examDate:date.data},'Countdown updated');return
   }
   if(modal==='alerts')return
   if(modal==='settings'){
    const name=String(form.get('name')).trim()
    if(!name)return setError('Enter a name.')
-   save({...plan,name,goal:Number(form.get('goal'))},"Settings saved");return
+   const choice=readGoal(form)
+   if(!choice.success)return setError('Choose a valid goal and target date.')
+   const changed=JSON.stringify(choice.data.primaryGoal)!==JSON.stringify(activeGoal)||choice.data.examDate!==targetOf(plan)
+   if(changed&&!form.get('confirmGoal'))return setError('Confirm the goal change before saving.')
+   const additions=changed&&form.get('addTopics')?suggestedTopics(choice.data.primaryGoal,today,items,newId):[]
+   save({...plan,...choice.data,name,goal:Number(form.get('goal')),items:[...items,...additions]},"Settings saved");return
   }
   if(!edit)return
   if(!edit.title.trim())return setError("Enter a title.")
@@ -164,8 +186,8 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  const changeWeek=(n:number)=>setDay(shift(day,7*n))
  const dates=<div className="datebar"><button aria-label="Previous week" className="icon" onClick={()=>changeWeek(-1)}><ChevronLeft/></button>{days.map(d=><button key={d} aria-label={longDate(d)} onClick={()=>setDay(d)} className={(d===day?'chosen ':'')+(d===today?'current':'')}><small>{dayName(d)}</small><strong>{dd(d)}</strong></button>)}<button aria-label="Next week" className="icon" onClick={()=>changeWeek(1)}><ChevronRight/></button></div>
  const weekNav=<div className="weeknav"><button aria-label="Previous week" className="icon" onClick={()=>changeWeek(-1)}><ChevronLeft/></button><b>{fmt(days[0])} – {fmt(days[6],{month:"short",day:"numeric",year:"numeric"})}</b><button aria-label="Next week" className="icon" onClick={()=>changeWeek(1)}><ChevronRight/></button><button className="link" onClick={()=>setDay(today)}>Today</button></div>
- const bars=<Chart days={days} items={items} open={jump}/>
- const balance=<Compare items={items} days={days}/>
+ const bars=<Chart days={days} items={items} open={jump} showOther={showOther}/>
+ const balance=<Compare items={items} days={days} showOther={showOther}/>
  const dailySummary=<section className="panel summary"><div className="between"><h2>Daily progress</h2><button className="link" onClick={()=>setModal("settings")}>Edit goal</button></div><div className="graphsum">{duration(total)} <span>of {duration(Math.round(plan.goal*60))} studied · {active?'Today':fmt(day)}</span></div><div className="meter"><i className="bg0" style={{width:Math.min(100,total/(plan.goal*60)*100)+'%'}}/></div></section>
  const agenda=<section className="panel agenda"><div className="between"><h2>{active?"Today’s plan":fmt(day,{weekday:"short",day:"numeric",month:"short"})}{!active&&<button className="link return" onClick={()=>setDay(today)}>Today</button>}</h2><span className="counter">{selected.filter(i=>i.done).length} of {selected.length} done</span></div>{dates}
  {selected.map(i=>row(i,"daily"))}
@@ -173,10 +195,10 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  <button className="addrow" onClick={()=>add()}><Plus size={18}/> Add task</button></section>
  const revision=<section className="panel revisions"><div className="between"><h2>Revision queue</h2><button className="link" onClick={()=>go(8)}>View all</button></div>{queue.slice(0,3).map(i=>row(i,"queue"))}{!queue.length&&<button className="addrow" onClick={()=>add("Revision")}><Plus/> Add revision</button>}</section>
  function overview(){
- return <><FocusBar date={plan.examDate||examDefault} today={today} events={events} open={setModal}/><div className="cards">{categories.map((c,t)=>{
+ return <><FocusBar title={goalTitle(activeGoal)} date={targetOf(plan)} today={today} events={events} open={setModal}/><div className={"cards "+(showOther?"with-exams":"")}>{availableCategories.map((c,t)=>{
  const list=items.filter(i=>i.kind==='Topic'&&i.track===t),done=list.filter(i=>i.done).length,pct=Math.round(100*done/(list.length||1))
- return <button className={'card c'+t} key={t} onClick={()=>go(t+4)}>
- <Art n={t}/><h2>{c}</h2><div className="stats"><strong>{done}</strong> / {list.length} <span className="unit">{trackLabel[t]}</span></div>
+ return <button className={'card c'+t} key={t} onClick={()=>go(trackPage(t))}>
+ <Art n={t===3?0:t}/><h2>{t===3&&activeGoal.kind==='custom'?activeGoal.name:c}</h2><div className="stats"><strong>{done}</strong> / {list.length} <span className="unit">{trackLabel[t]}</span></div>
  <div className="cardfoot"><div className="meter"><i className={'bg'+t} style={{width:pct+'%'}}/></div><b>{pct}%</b></div></button>})}</div>
  <HabitStrip plan={plan} today={today} open={()=>go(9)}/>
  <div className="cols"><div className="stack">{agenda}{dailySummary}{balance}</div><div className="stack">{bars}{revision}<section className="panel"><div className="between"><h2>Mock tests</h2><button className="link" onClick={()=>go(7)}>View all</button></div>{items.filter(i=>i.kind==='Mock test'&&!i.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2).map(i=>row(i,'queue'))}{!items.some(i=>i.kind==='Mock test'&&!i.done)&&<button className="addrow" onClick={()=>add("Mock test")}>Schedule a mock</button>}</section></div></div></>}
@@ -194,7 +216,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  <section className="panel"><h2>Study streak</h2><div className="graphsum">{count} {count===1?'day':'days'}</div><p className="muted">Complete a task or log a session each day to build your streak. Days reset at midnight IST.</p></section></div>
  <div className="stack">{bars}{balance}</div></div>}
  function collection(){
- const notes=page===3,topics=page>=4&&page<=6
+ const notes=page===3,topics=isTrackPage(page)
  const all=items.filter(i=>notes?i.kind==='Goal'||i.kind==='Note':topics?i.kind==='Topic'&&i.track===track:i.kind===defaultKind)
  const subjectNames=Array.from(new Set(all.map(i=>i.group||'Other')))
  const filtered=all.filter(i=>(filter==='All'||(notes?i.kind===filter:filter==='Completed'?!!i.done:filter==='Pending'?!i.done:!i.done&&!!i.date&&i.date<=today))&&(!topics||group==='All subjects'||(i.group||'Other')===group)&&[i.title,i.notes,i.group].join(' ').toLowerCase().includes(query.toLowerCase()))
@@ -219,7 +241,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  <aside className={menu?'open':''}>
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
  <nav><small>Workspace</small>{[0,9,1,2,3].map(navBtn)}
- <small>Preparation</small>{[4,5,6,7,8].map(navBtn)}</nav>
+ <small>Preparation</small>{(showOther?[4,5,6,10,7,8]:[4,5,6,7,8]).map(navBtn)}</nav>
  <div className="asidefoot">
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>
@@ -237,22 +259,23 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  {error&&!modal&&<div className="toast error" role="alert">{error}<button onClick={()=>setError('')}><X/></button></div>}
  <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!saving)close()}} onClick={e=>{if(e.target===dialog.current&&!saving)close()}}>
  <form className={prompt?"review-offer":undefined} key={modal+edit?.id} onSubmit={submit}>
- <div className="between"><h2>{modal==='alerts'?'Reminders':modal==='exam'?'GATE 2027 countdown':prompt?'Plan your revisions':modal==='settings'?'Settings':modal==='copy'?'Copy week':remove?'Delete item?':isNew?isLog?'Log session':'Add '+(edit?.kind.toLowerCase()||'task'):'Edit '+edit?.kind.toLowerCase()}</h2><button type="button" className="icon" onClick={close} disabled={saving} aria-label="Close"><X/></button></div>
+ <div className="between"><h2>{modal==='delete-account'?'Delete my account':modal==='alerts'?'Reminders':modal==='exam'?goalTitle(activeGoal)+' countdown':prompt?'Plan your revisions':modal==='settings'?'Settings':modal==='copy'?'Copy week':remove?'Delete item?':isNew?isLog?'Log session':'Add '+(edit?.kind.toLowerCase()||'task'):'Edit '+edit?.kind.toLowerCase()}</h2><button type="button" className="icon" onClick={close} disabled={saving} aria-label="Close"><X/></button></div>
  {modal==='alerts'?<Alerts today={today} events={events} show={show}/>:modal==='exam'?<>
- <label>Exam date<input type="date" required name="examDate" defaultValue={plan.examDate||examDefault}/></label>
- <p className="muted">IIT Madras lists 6 February 2027 for both CS sessions in its <a className="link" target="_blank" rel="noreferrer" href="https://gate2027.iitm.ac.in/examination_schedule">tentative schedule</a>. Check your admit card for changes. Days update at midnight IST.</p>
- </>:modal==='settings'?<>
+ <label>Target date<input type="date" required name="examDate" defaultValue={targetOf(plan)}/></label>
+ <p className="muted">Choose your target date. Verify any official exam dates yourself. The countdown uses India Standard Time.</p>
+ </>:modal==='delete-account'?<div className="account-danger"><p>This permanently deletes your login, saved plan, progress, habits, notes and journal photos. It cannot be undone.</p><label>Type DELETE to confirm<input name="confirmation" required pattern="DELETE" autoComplete="off" placeholder="DELETE" disabled={saving}/></label></div>:modal==='settings'?<>
  <AppearanceSettings/>
  <SignOut disabled={saving}/>
  <label>Name<input required maxLength={45} defaultValue={plan.name} name="name"/></label>
- <label>Daily study goal (hours)<input type="number" required name="goal" min=".5" max="24" step=".5" defaultValue={plan.goal}/></label><p className="muted">Your plan uses India Standard Time. Completed tasks log their planned duration unless you edit the actual minutes.</p></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
+ <GoalFields goal={activeGoal} date={targetOf(plan)} settings/>
+ <label>Daily study goal (hours)<input type="number" required name="goal" min=".5" max="24" step=".5" defaultValue={plan.goal}/></label><p className="muted">Your plan uses India Standard Time. Completed tasks log their planned duration unless you edit the actual minutes.</p><div className="account-danger"><a className="link" href="/privacy">Privacy notice</a><button type="button" className="btn danger" disabled={saving} onClick={()=>{setError('');setModal('delete-account')}}><Trash2/>Delete my account</button></div></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
  {prompt&&<div className="review-intro"><strong>{edit.title}</strong><p className="muted">Study logged. Pick dates for 30-minute reviews. You can edit each one in the queue.</p></div>}
  {!prompt&&<>
  <div className="pair">{isNew&&!reviews.length&&<label>Type<Select label="Type" value={edit.kind} options={[...kinds]} change={v=>{const kind=v as Kind;patch({kind,score:'',mistakes:undefined,minutes:edit.minutes||30,date:kind==='Session'?today:edit.date||day,done:'',actual:0})}}/></label>}
- <label>Track<Select label="Track" value={categories[edit.track]} options={categories} change={s=>patch({track:categories.indexOf(s),group:''})}/></label></div>
+ <label>Track<Select label="Track" value={categories[edit.track]} options={availableCategories} change={s=>patch({track:categories.indexOf(s),group:''})}/></label></div>
  <label>Title<input required autoFocus maxLength={140} placeholder={isLog?'What did you study?':isGoal?'e.g. Solve 20 graph problems':'e.g. Deadlock prevention'} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
  <div className="pair">
- <label>Subject or skill<input list="groups" placeholder="Choose or type" maxLength={85} value={edit.group} onChange={e=>patch({group:e.target.value})}/><datalist id="groups">{groups[edit.track].map(g=><option key={g}>{g}</option>)}</datalist></label>
+ <label>Subject or skill<input list="groups" placeholder="Choose or type" maxLength={85} value={edit.group} onChange={e=>patch({group:e.target.value})}/><datalist id="groups">{Array.from(new Set([...groups[edit.track],...items.filter(i=>i.track===edit.track&&i.group).map(i=>i.group)])).map(g=><option key={g}>{g}</option>)}</datalist></label>
  {!isLog&&!isNote&&<label>Priority<Select label="Priority" value={edit.priority} options={["High","Normal","Low"]} change={v=>patch({priority:v as Item["priority"]})}/></label>}</div>
  </>}
  {edit.kind==='Revision'&&isNew&&<>
@@ -264,7 +287,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  <label>Duration (min)<input type="number" min="1" max="1440" required value={edit.minutes||''} onChange={e=>patch({minutes:+e.target.value})}/></label></div>}
  {!isNote&&!isLog&&<div className="pair">{!isGoal&&<label>Start time<input type="time" value={edit.time} onChange={e=>patch({time:e.target.value})}/></label>}
  {!reviews.length&&<label>Deadline<input type="date" value={edit.deadline} onChange={e=>patch({deadline:e.target.value})}/></label>}</div>}
- {edit.kind==='Mock test'&&<MockFields item={edit} patch={patch} today={today}/>}
+ {edit.kind==='Mock test'&&<MockFields item={edit} patch={patch} today={today} subjects={items.filter(i=>i.track===edit.track&&i.group).map(i=>i.group)}/>}
  <label>Notes<textarea rows={3} maxLength={5000} placeholder="Key points, doubts or links…" value={edit.notes} onChange={e=>patch({notes:e.target.value})}/></label>
  {!isLog&&!isNote&&!reviews.length&&<label className="checklabel"><input type="checkbox" checked={!!edit.done} onChange={e=>patch({done:e.target.checked?today:'',actual:e.target.checked?edit.minutes:0})}/>Completed</label>}
  {edit.done&&!isLog&&<div className="pair"><label>Completed on<input type="date" max={today} required value={edit.done} onChange={e=>patch({done:e.target.value})}/></label>{!isGoal&&<label>Actual minutes<input type="number" required min={1} max={1440} value={edit.actual||''} onChange={e=>patch({actual:+e.target.value})}/></label>}</div>}
@@ -275,6 +298,6 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  {modal==='item'&&!isNew&&!remove&&<button disabled={saving} className="icon red" type="button" aria-label="Delete item" onClick={()=>setRemove(true)}><Trash2/></button>}
  {remove?<><button type="button" className="btn" onClick={()=>setRemove(false)}>Cancel</button><button className="btn danger" type="button" disabled={saving} onClick={()=>save({...plan,items:items.filter(i=>i.id!==edit?.id)},'Deleted')}>Delete</button></>:modal==='copy'?<button className="btn primary" type="button" disabled={saving} onClick={()=>{const copies=currentWeek.map(i=>({...i,date:shift(i.date,7),id:newId(),done:'',score:'',mistakes:undefined,actual:0,deadline:i.deadline?shift(i.deadline,7):''}));save({...plan,items:[...items,...copies]},'Week copied',()=>changeWeek(1))}}>Copy to next week</button>:<>
  <button className="btn" type="button" onClick={close} disabled={saving}>{prompt?'Skip':'Cancel'}</button>
- <button className="btn primary" type="submit" disabled={saving}>{saving?'Saving…':reviews.length?'Add revisions':isLog&&isNew?'Log session':'Save'}</button></>}
+ <button className={"btn "+(modal==='delete-account'?'danger':'primary')} type="submit" disabled={saving}>{modal==='delete-account'?(saving?'Deleting…':'Permanently delete account'):saving?'Saving…':reviews.length?'Add revisions':isLog&&isNew?'Log session':'Save'}</button></>}
  </footer>}</form></dialog></div>
 }

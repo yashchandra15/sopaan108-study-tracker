@@ -102,3 +102,11 @@
 [data-theme="dark"] .hchoices.color button { color:#18191d }
 [data-theme="dark"] .hchoices button[aria-pressed=true] { outline-color:var(--ink) }
 [data-theme="dark"] .hstats { background:#111419 }
+.c3{--wash:#e8f3ff;--tone:#245b95;--deep:#5599df;--pale:#c6def7}
+.bg3{background:#5599df}
+[data-theme="dark"] .c3{--wash:#1d3046;--tone:#a0ceff;--pale:#345e85}
+.cards.with-exams{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards.with-exams .card h2{white-space:normal;overflow-wrap:anywhere}
+.legend{flex-wrap:wrap}
+.split-four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.focusbar button span{min-width:0;overflow-wrap:anywhere}

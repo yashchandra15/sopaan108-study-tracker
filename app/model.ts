@@ -1,6 +1,6 @@
 import {z} from "zod"
-export const categories=["GATE 2027","DSA & Coding","Placements"]
-export const short=["GATE","DSA","Placement"]
+export const categories=["GATE","DSA & Coding","Placements","Other exams"]
+export const short=["GATE","DSA","Placement","Other exam"]
 export const kinds=["Topic","Revision","Mock test","Session","Goal","Note"] as const
 export type Kind=typeof kinds[number]
 const day=z.string().regex(/^(\d{4}-\d\d-\d\d)?$/)
@@ -9,7 +9,7 @@ const mistake=z.object({subject:z.string().trim().min(1).max(85),tag:z.enum(mist
 export type Mistake=z.infer<typeof mistake>
 export const entry=z.object({
  mistakes:z.array(mistake).max(100).optional(),
- id:z.string().max(80),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(2),
+ id:z.string().max(80),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(3),
  group:z.string().max(85),date:day,time:z.string().max(5),deadline:day,priority:z.enum(["Normal","High","Low"]),
  minutes:z.number().int().min(0).max(1440),notes:z.string().max(5000),done:day,score:z.string().max(32),actual:z.number().int().min(0).max(1440)
 })
@@ -17,12 +17,25 @@ const dailyLog=z.object({value:z.number().finite().nonnegative().optional(),note
 export const habitSchema=z.object({
  id:z.string().max(64),name:z.string().trim().min(1).max(50),icon:z.number().int().min(0).max(11),
  color:z.number().int().min(0).max(7),start:day,kind:z.enum(['Check','Count','Measure']),
- target:z.number().finite().positive(),unit:z.string().max(18),link:z.enum(['none','gate','coding','placement','revision']),
+ target:z.number().finite().positive(),unit:z.string().max(18),link:z.enum(['none','gate','coding','placement','revision','exam']),
  logs:z.record(day,dailyLog)
 })
 export type Habit=z.infer<typeof habitSchema>
 export type DailyLog=z.infer<typeof dailyLog>
-export const planner=z.object({examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry)})
+export const primaryGoalSchema=z.discriminatedUnion('kind',[
+ z.object({kind:z.literal('gate')}),z.object({kind:z.literal('placements')}),z.object({kind:z.literal('coding')}),z.object({kind:z.literal('custom'),name:z.string().trim().min(1).max(60)})
+])
+export type PrimaryGoal=z.infer<typeof primaryGoalSchema>
+export const targetDateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>{
+ const d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s
+},'Choose a valid target date')
+export const onboardingSchema=z.object({primaryGoal:primaryGoalSchema,examDate:targetDateSchema})
+export const legacyTargetDate='2027-02-06'
+export const goalOf=(p:Plan):PrimaryGoal=>p.primaryGoal??{kind:'gate'}
+export const goalTrack=(g:PrimaryGoal)=>({gate:0,coding:1,placements:2,custom:3}[g.kind])
+export const goalTitle=(g:PrimaryGoal)=>g.kind==='custom'?g.name:categories[goalTrack(g)]
+export const targetOf=(p:Plan)=>p.examDate||legacyTargetDate
+export const planner=z.object({primaryGoal:primaryGoalSchema.optional(),examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry)})
 export type Item=z.infer<typeof entry>
 export type Plan=z.infer<typeof planner>
 export function stamp(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(now)}
@@ -39,7 +52,7 @@ export const blank=(kind:Kind,track:number,date:string,id:string):Item=>({kind,t
 export const groups=[
 ["Operating Systems","Computer Networks","DBMS","Algorithms","Computer Architecture","Theory of Computation","Engineering Mathematics","Discrete Mathematics","Digital Logic","Compiler Design","General Aptitude","Programming & Data Structures"],
 ["Arrays","Binary Search","Linked Lists","Trees","Dynamic Programming","Graphs","Strings","Stacks & Queues","Sorting","Recursion","Hashing","Greedy"],
-["Aptitude","Communication","Core CS","Interviews","Resume","Projects"]]
+["Aptitude","Communication","Core CS","Interviews","Resume","Projects"],[]]
 export function seed(today:string):Plan{
  const items:Item[]=[]
  function add(title:string,track:number,g:number,date="",time="",minutes=45,kind:Kind="Topic"){
@@ -91,7 +104,7 @@ export function linkedDays(h:Habit,items:Item[]){
  const values:Record<string,number>={}
  for(const i of items){
   if(!i.done||!(scheduled(i)||i.kind==='Session'))continue
-  if(h.link==='revision'?i.kind==='Revision':(['gate','coding','placement'][i.track]===h.link)){
+  if(h.link==='revision'?i.kind==='Revision':(['gate','coding','placement','exam'][i.track]===h.link)){
    values[i.done]=(values[i.done]||0)+(h.kind==='Measure'?i.actual:1)
   }
  }
@@ -114,4 +127,19 @@ export function habitData(h:Habit,items:Item[],today:string){
  if(previous<shift(today,-1))current=0
  const efficiency=Math.round(100*completed.length/(1+(at(today).getTime()-at(start).getTime())/86400000))
  return {h,value,complete,fraction,current,best,efficiency,auto,start,completed}
+}
+
+// Existing tracks stay stable; suggestions never overwrite an item or its history.
+export function suggestedTopics(goal:PrimaryGoal,today:string,existing:Item[],id:()=>string){
+ const track=goalTrack(goal)
+ if(track===3)return []
+ const key=(i:Item)=>[i.track,i.group.trim().toLowerCase(),i.title.trim().toLowerCase()].join('|')
+ const known=new Set(existing.filter(i=>i.kind==='Topic').map(key))
+ return seed(today).items.filter(i=>i.kind==='Topic'&&i.track===track&&!known.has(key(i))).map(i=>({...i,id:id(),date:'',time:'',deadline:''}))
+}
+export function initialPlan(today:string,goal:PrimaryGoal,date:string,name:string,id:()=>string):Plan{
+ const items=suggestedTopics(goal,today,[],id)
+ const habits=starterHabits(today,items).filter(h=>h.link==='revision'||h.link===['gate','coding','placement','exam'][goalTrack(goal)])
+ if(goal.kind==='custom')habits.unshift({name:'Exam study',id:'exam',icon:0,color:4,start:today,kind:'Measure',target:60,unit:'min',link:'exam',logs:{}})
+ return {name,goal:4,primaryGoal:goal,examDate:date,items,habits}
 }

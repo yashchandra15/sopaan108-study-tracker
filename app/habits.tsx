@@ -7,7 +7,7 @@ const icons=[BookOpen,CodeXml,BriefcaseBusiness,RotateCcw,Sun,Dumbbell,GlassWate
 const names=['Study','Code','Work','Revise','Sun','Gym','Water','Mind','Listen','Sleep','Health','Write']
 const colors=['#ffdb43','#b69bff','#41dbc1','#ff8267','#61bcff','#ff729e','#a1da66','#ffa657']
 const colorNames=['Yellow','Purple','Teal','Coral','Blue','Pink','Green','Orange']
-const links={gate:'GATE',coding:'DSA & Coding',placement:'Placements',revision:'Revision',none:'Manual'}
+const links={gate:'GATE',coding:'DSA & Coding',placement:'Placements',exam:'Other exams',revision:'Revision',none:'Manual'}
 const style=(h:Habit)=>({'--hc':colors[h.color]} as CSSProperties)
 type Data=ReturnType<typeof habitData>
 type Save=(data:Plan,msg:string,after?:()=>void)=>Promise<void>

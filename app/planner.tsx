@@ -7,6 +7,7 @@ import {FocusBar,Alerts,Dates,MockFields,MockCharts} from './insights'
 import {suggested,examDefault,scorePercent,reminders} from './study'
 import Art from './art'
 import Brand from './brand'
+import {SignOut} from './login/auth-form'
 import {categories,short,kinds,groups,blank,stamp,fmt,shift,week,duration,streak,scheduled,order,priority,at,type Kind,type Item,type Plan} from './model'
 const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","GATE subjects","DSA & Coding","Placements","Mock tests","Revision queue","Habit tracker"]
 const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Flame]
@@ -242,6 +243,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Plan,ve
  <p className="muted">IIT Madras lists 6 February 2027 for both CS sessions in its <a className="link" target="_blank" rel="noreferrer" href="https://gate2027.iitm.ac.in/examination_schedule">tentative schedule</a>. Check your admit card for changes. Days update at midnight IST.</p>
  </>:modal==='settings'?<>
  <AppearanceSettings/>
+ <SignOut disabled={saving}/>
  <label>Name<input required maxLength={45} defaultValue={plan.name} name="name"/></label>
  <label>Daily study goal (hours)<input type="number" required name="goal" min=".5" max="24" step=".5" defaultValue={plan.goal}/></label><p className="muted">Your plan uses India Standard Time. Completed tasks log their planned duration unless you edit the actual minutes.</p></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
  {prompt&&<div className="review-intro"><strong>{edit.title}</strong><p className="muted">Study logged. Pick dates for 30-minute reviews. You can edit each one in the queue.</p></div>}

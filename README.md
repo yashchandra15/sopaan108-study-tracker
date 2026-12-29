@@ -2,167 +2,72 @@
 
 **Every Step Counts**
 
-A study planner for B.Tech CSE students balancing GATE 2027, coding practice and campus placements.
+Sopaan108 is a study planner for B.Tech CSE students balancing GATE 2027, coding practice and campus placements.
 
-- Organise topics, goals, deadlines and notes in a weekly timetable.
-- Track study time, daily habits, streaks and journal entries.
-- Schedule editable reviews after 1, 3, 7 and 21 days.
-- Compare mock scores and see which subjects have the most mistakes.
-- Set an exam countdown and export reminders as a calendar file.
+- GATE, DSA and placements dashboards, study sessions, goals, deadlines and notes
+- Daily practice, progress and time comparisons, weekly timetable and study streaks
+- Habit check-ins, count/measure goals, heatmaps and journal photo attachments
+- Spaced revision suggestions with editable 1, 3, 7 and 21-day intervals
+- Mock-test scores, score trend chart, weak subjects and mistake tags
+- Editable GATE countdown and reminders with calendar export
+- Responsive layout, original logo, dark/light/system appearance
 
-## Run locally
+## Tech stack
 
-Use Node.js 22.13 or newer. From the repository root, install dependencies and build the app. The build generates the local Wrangler configuration.
+Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. Vercel handles the Next.js build. The app retains the planner's existing JSON data model and version checks so concurrent edits cannot silently overwrite a newer plan. Each account has its own plan and private journal images.
+
+## Setup
+
+### 1. Supabase
+
+1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard).
+2. Open **SQL Editor** and run the entire [initial migration](supabase/migrations/20261229000000_initial.sql). It creates the `plans` table, enables row-level security and creates a private `journal` bucket with user-folder policies. It is safe to rerun in a fresh dedicated project.
+3. Open the project's **Connect** dialog or **Settings → API Keys**. Copy the project URL and its publishable key (legacy anon key is also supported). Do not use or share the secret or service-role key.
+4. In **Authentication → URL Configuration**, set Site URL to your deployed Vercel origin. Add allowed redirect URLs for `https://YOUR-VERCEL-DOMAIN/auth/callback` and `http://localhost:3000/auth/callback`. Also allow those URLs with `?next=/reset-password` appended for password recovery. Use exact origins for preview deployments you intend to test.
+5. Email signup and password login work with the Supabase email provider. Leave email confirmation enabled. Ensure the confirmation and recovery templates use Supabase's standard confirmation URL and test them in the same browser that initiated the flow. Configure your own SMTP provider for production email delivery.
+6. Optional Google sign-in: follow [Supabase's Google OAuth configuration guide](https://supabase.com/docs/guides/auth/social-login/auth-google). Create a Google OAuth web application, put the Supabase callback URL (`https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`) in Google's authorized redirect URIs and enable Google with the client ID and secret in Supabase. The app includes the Google button. Until Google is configured, use email sign-in.
+
+### 2. Vercel
+
+1. Open your existing Vercel project connected to this repository.
+2. In **Settings → Environment Variables**, add:
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | The project URL from Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key from Supabase |
+
+   Apply to Production and to Preview if needed. These are public client configuration values. The security boundary is the authenticated session and Supabase RLS. No server secret is required.
+3. Under **Build and Deployment**, use Next.js, the repository root directory, `npm run build`, and the default Next.js output directory. The checked-in `vercel.json` sets the framework, build and install commands. Clear any prior Output Directory override (such as `dist`).
+4. Redeploy the latest commit. Next.js generates `.next/routes-manifest.json`. If the Supabase variables are missing, the deployment renders a setup screen until the variables are added and the project rebuilt.
+5. Test by signing up, confirming email, signing in, adding a topic or completing a habit, refreshing, and checking that the change persisted. Test journal image upload and sign out. Data is separate for each account.
+
+### 3. Run locally
+
+Requires Node.js 22.13+.
 
 ```sh
-npm run install:ci
+npm ci
+cp .env.example .env.local
+```
+
+Fill in the two Supabase settings, set up the migration and auth redirects above, then:
+
+```sh
+npm run dev
+```
+
+Open http://localhost:3000. On Windows PowerShell, use `Copy-Item .env.example .env.local` for the second command.
+
+```sh
+npm test
+npm run typecheck
 npm run build
+npm start
 ```
 
-For a new local database, run this migration once.
+## Data and migration from the original Sites app
 
-```sh
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_silky_johnny_storm.sql
-```
+The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. A new Supabase account receives the same sample planner and habits as a new user of the Sites app. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
 
-Start development with `npm run dev` and open the local URL printed in your terminal. The first visit loads sample tasks. You can change the default name in Settings.
-
-## Hosting and data
-
-This project uses React, TypeScript, Vinext, Cloudflare Workers, D1 and R2. The published app relies on authenticated user headers from ChatGPT Sites. For a new Sites deployment, replace `YOUR_SITES_PROJECT_ID` in `.openai/hosting.json` with your own project ID. If hosting elsewhere, configure trusted authentication before exposing the Worker. The repository contains no live planner records or journal uploads.
-
----
-
-## Vinext starter reference
-
-A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
-
-## Prerequisites
-
-- Node.js `>=22.13.0`
-- Portable: Windows, macOS, or Linux; no Bash required
-- Managed Linux: managed Linux runtime with Bash, `flock`, `curl`, `sha256sum`, and GNU `timeout`
-- Git and `tar` (including Windows `tar.exe`) are required for publishing; portable publication does not require Bash
-
-## Sites Lifecycle
-
-The Sites initializer copies the shared starter and selects managed-linux only when `SITES_MANAGED_LINUX_CONTAINER=1`; otherwise it selects portable. It saves the selection only in ignored `.sites-runtime/execution-profile.json`. Both profiles copy/configure first, then use the plugin's separate `install-dependencies.mjs` step to measure installation independently. Edit source under `app/` and follow the Sites skill for installation, preview, builds, and publishing.
-
-Run `node <plugin-root>/scripts/configure-execution-profile.mjs` only when the profile is unknown for the current checkout and environment. Profile changes do not alter tracked source or require reinstalling otherwise-valid dependencies; restart an existing preview to use the new selection. Do not commit or upload `.sites-runtime/`.
-
-This starter does not use `wrangler.jsonc`.
-
-Publish archives outside the source checkout or under its ignored `outputs/` directory. Local `.env*`, `.dev.vars*`, TypeScript build state, and tool runtime directories are ignored; keep the hosting manifest, migrations, and authored scripts in source control.
-
-`install:ci` runs `npm ci` once against the shared lockfile, disables parent-workspace discovery, and includes required dev/optional dependencies despite production/omit settings. Sharp defaults to prebuilt binaries unless explicitly configured otherwise. Do not overlap installers.
-
-- **Portable:** Preserve host HOME, npm cache, registry, proxy, temporary paths, retry/concurrency settings, and lifecycle-script policy. Use `--prefer-offline --no-audit --no-fund`.
-- **Managed Linux:** Use the existing project-local HOME/cache/tmp setup and Linux install lock, tarball preflight, and timeout. Restore the image-seeded npm cache only when its lockfile hash matches; retain network fallback. Builds keep their existing timeout. These helpers are not invoked by the portable profile.
-
-`scripts/sites-env.mjs` preserves the caller's HOME, npm cache, proxy, XDG, and temporary-directory configuration while defaulting Wrangler and Miniflare state to the checkout. If npm reports an unwritable cache, select a writable path with `npm_config_cache` for that install. The `dev` and `start` scripts also keep Wrangler logs inside the checkout. Generated `.sites-runtime/` and `.wrangler/` directories are disposable and ignored by Git.
-
-On portable, `npm run dev` uses `vinext dev` with HMR, starting at port 5173. Vinext records the running server in ignored `.vinext/` state, rejects an ordinary duplicate launch, and recovers stale state after a stopped process; exactly simultaneous starts can race. Pass `--port <port>` or `--hostname <host>` after `npm run dev --` when needed; keep portable previews on loopback.
-
-For managed Linux browser QA, follow the Sites skill's managed preview reference. The daemon runs the project's Vite dev script with `--host 0.0.0.0 --port 4173 --strictPort`; use the CLI's returned URL. The ignored local profile survives the daemon's cleared environment.
-
-The portable profile simulates ChatGPT sign-in only for loopback development requests. Visit `/signin-with-chatgpt?return_to=/` to sign in as `local_seedy` (`seedy@sites.test`, display name `Seedy`) and `/signout-with-chatgpt?return_to=/` to sign out. The development cookie preserves that identity across server restarts. Mock auth is disabled in the managed-linux profile and is not included in production builds; hosted authentication remains dispatch-owned.
-
-The Worker uses `vinext/server/fetch-handler`, including Vinext's config-aware image handling. After building, `npm start` runs that Worker locally through Wrangler on `127.0.0.1`, sharing `.wrangler/state` with dev preview and local D1 migrations; it does not deploy the site or simulate sign-in. Use the URL printed by the server. Pass `npm start -- --port <port>` to select a different built-preview port.
-
-Local previews use Miniflare's placeholder `Request.cf` metadata without a network lookup. Set `CLOUDFLARE_CF_FETCH_ENABLED=true` to opt into fetching preview metadata; this setting does not change hosted request metadata.
-
-Local tool usage metrics are disabled by default. Set `WRANGLER_SEND_METRICS=true` to opt in.
-
-## Included Shape
-
-- edit site code under `app/`
-- `app/chatgpt-auth.ts` provides optional dispatch-owned ChatGPT sign-in helpers
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `worker/index.ts` is the production Worker entrypoint and preserves request-scoped connector bindings
-- `scripts/vite/` contains the maintained Vite integrations and the vendored Sites plugin license
-- `scripts/connector-preview/` contains the local connector preview Worker and session helpers
-- the remaining `scripts/` files select execution profiles and run installation, development, and builds; the plugin's helpers orchestrate the Sites lifecycle
-- `dist/` contains generated deployment output; `.vinext/`, `.wrangler/`, and `.sites-runtime/` contain ignored local tool state
-- `db/index.ts` reads the D1 binding from the Cloudflare Worker environment
-- `db/schema.ts` starts intentionally empty
-- `@cloudflare/workers-types` provides Worker types; `cloudflare-env.d.ts` declares optional `DB`/`BUCKET` bindings—update these declarations if binding names change
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
-
-## Workspace Auth Headers
-
-Signed-in visitors receive both `oai-authenticated-user-id` and `oai-authenticated-user-email`. Private Sites require every visitor to sign in; public Sites may also have anonymous visitors, for whom neither header is present.
-
-The user ID is stable for the same user on the same Site and different across Sites. Use it as the durable user key; use email and name for display or contact purposes.
-
-SIWC-authenticated workspace sites may also receive `oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty `name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by `oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const userId = requestHeaders.get("oai-authenticated-user-id");
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
-```
-
-## Optional Dispatch-Owned ChatGPT Sign-In
-
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs optional or required ChatGPT sign-in:
-
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use the returned `userId` as the stable user key for user-owned records; do not use email as a durable identifier.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send anonymous visitors through Sign in with ChatGPT.
-- In a Server Component, start sign-in with `<a href={chatGPTSignInPath(returnTo)} target="_top">`. The auth helper module is server-only; do not import it into a Client Component.
-- Do not use `fetch`, XHR, a client-side router, or a framework link that can prefetch the sign-in route. SIWC must start as a top-level navigation.
-- Never request the AuthAPI authorization endpoint directly. The dispatch-owned `/signin-with-chatgpt` route must start the SIWC flow.
-- Use `chatGPTSignOutPath(returnTo)` for browser sign-out links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because they depend on per-request identity headers.
-
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the OAuth cookies, and identity header injection. Do not implement app routes for those reserved paths. Routes that do not import and call the helper remain anonymous-compatible.
-
-SIWC establishes identity only; it does not prove workspace membership. Use the Sites hosting platform's access policy controls for workspace-wide restrictions, or enforce explicit server-side membership or allowlist checks.
-
-Use SIWC for account pages, user-specific dashboards, saved records, and write actions tied to the current ChatGPT user. Leave public content anonymous.
-
-## Local D1 migrations
-
-For a D1-backed local preview, generate SQL with `npm run db:generate`. Build once through the Sites skill's build entrypoint (or `npm run build` for standalone use) to generate `dist/server/wrangler.json`, rebuilding if bindings change. From the project root, apply each pending migration in order:
-
-```sh
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_example.sql
-```
-
-Replace the filename with the pending migration and `DB` with your D1 binding name if different. Use `.wrangler/state`, not `.wrangler/state/v3`; Wrangler adds the versioned directories. Do not replay migrations already applied locally. This updates only the preview database; publishing applies production migrations separately.
-
-## Diagnostic Commands
-
-- `npm run install:ci`: perform the one locked dependency install
-- `npm run dev`: start the Vite/Vinext development server
-- `npm run build`: build the deployable Sites artifact
-- `npm run start`: preview the built Worker locally with D1/R2 support
-- `npm run db:generate`: generate Drizzle migrations after schema changes
-
-When using the Sites plugin, follow its skill instructions for installation, builds, and publishing. These npm commands remain available for standalone use.
-
-The portable build runs Vinext directly without a host `timeout` command. The managed-linux build uses `scripts/build-verified.sh` and its existing `SITES_BUILD_TIMEOUT` setting.
-
-## Learn More
-
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. No privileged Supabase key is needed in the app.

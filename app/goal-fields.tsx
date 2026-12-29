@@ -1,24 +1,31 @@
 'use client'
 import {useState} from 'react'
-import {onboardingSchema,type PrimaryGoal} from './model'
+import {Plus,X} from 'lucide-react'
+import {goalKinds,goalNames,goalTemplates,newGoalDraft,type GoalDraft,type GoalKind} from './model'
 
-export function readGoal(form:FormData){
- const kind=String(form.get('primaryGoal'))
- return onboardingSchema.safeParse({primaryGoal:kind==='custom'?{kind,name:String(form.get('customGoal')).trim()}:{kind},examDate:form.get('examDate')})
-}
-export function GoalFields({goal,date,settings=false}:{goal?:PrimaryGoal,date:string,settings?:boolean}){
- const [kind,setKind]=useState<PrimaryGoal['kind']>(goal?.kind??'gate')
- const [name,setName]=useState(goal?.kind==='custom'?goal.name:'')
- const [target,setTarget]=useState(date)
- const changed=settings&&(kind!==goal?.kind||target!==date||(kind==='custom'&&name.trim()!==(goal?.kind==='custom'?goal.name:'')))
+export function GoalFields({draft,change,allowKind=true,retainSubjects=false}:{draft:GoalDraft,change:(draft:GoalDraft)=>void,allowKind?:boolean,retainSubjects?:boolean}){
+ const [subject,setSubject]=useState('')
+ const [message,setMessage]=useState('')
+ const patch=(p:Partial<GoalDraft>)=>change({...draft,...p})
+ const add=()=>{
+  const value=subject.trim()
+  if(!value)return
+  if(draft.subjects.some(s=>s.toLowerCase()===value.toLowerCase())){setMessage('This subject is already selected.');return}
+  if(draft.subjects.length>=1000){setMessage('You can add up to 1000 subjects per goal.');return}
+  patch({subjects:[...draft.subjects,value]});setSubject('');setMessage('')
+ }
+ const suggestions=goalTemplates[draft.kind]
+ const mergeTemplate=(list:string[])=>[...draft.subjects,...list.filter(s=>!draft.subjects.some(v=>v.toLowerCase()===s.toLowerCase()))].slice(0,1000)
  return <div className="goal-fields">
- <label>Preparation goal<select name="primaryGoal" value={kind} onChange={e=>setKind(e.target.value as PrimaryGoal['kind'])}><option value="gate">GATE</option><option value="placements">Placements</option><option value="coding">Coding practice</option><option value="custom">Another exam</option></select></label>
- {kind==='custom'&&<label>Exam name<input name="customGoal" value={name} onChange={e=>setName(e.target.value)} required maxLength={60} placeholder="e.g. CAT"/></label>}
- <label>Target date<input name="examDate" type="date" required value={target} onChange={e=>setTarget(e.target.value)}/></label>
- {!settings?<p className="muted">{kind==='custom'?'Start with an empty subject list and add your own topics.':'We’ll add editable suggested topics for your goal. You can still use the other preparation tracks.'}</p>:changed?<div className="goal-warning">
- <p>Changing your goal or date updates the countdown and default track. Your existing tasks, completion history, revisions, habits and photos will stay as they are.</p>
- {kind!=='custom'&&<label className="checklabel"><input type="checkbox" name="addTopics"/>Add missing suggested topics for the selected goal</label>}
- <label className="checklabel"><input type="checkbox" required name="confirmGoal"/>I understand the change</label>
- </div>:null}
- </div>
+ {allowKind&&<label>Preparation goal<select value={draft.kind} onChange={e=>{const next=newGoalDraft(e.target.value as GoalKind);change({...next,targetDate:draft.targetDate,dailyHours:draft.dailyHours,...(retainSubjects?{subjects:draft.subjects,name:draft.name}: {})});setMessage('')}}>{goalKinds.map(k=><option key={k} value={k}>{goalNames[k]}</option>)}</select></label>}
+ <label>Exam or goal name<input value={draft.name} onChange={e=>patch({name:e.target.value})} required maxLength={60} placeholder="e.g. History entrance exam"/></label>
+ <div className="pair goal-pair"><label>Target date<input type="date" required value={draft.targetDate} onChange={e=>patch({targetDate:e.target.value})}/></label><label>Daily study target (hours)<input type="number" required min=".5" max="24" step=".5" value={draft.dailyHours||''} onChange={e=>patch({dailyHours:Number(e.target.value)})}/></label></div>
+ <div className="goal-subjects"><div className="between wrap"><strong>Selected subjects / categories</strong>{suggestions.length>0&&<button type="button" className="link" onClick={()=>patch({subjects:mergeTemplate(suggestions)})}>Use recommended template</button>}</div>
+ {draft.kind==='gate'&&<small className="muted">Suggested template is for GATE CSE. Edit it for your own paper.</small>}
+ {draft.kind==='custom'&&<label>Optional recommended template<select value="" onChange={e=>{const k=e.target.value as GoalKind;if(k)patch({subjects:mergeTemplate(goalTemplates[k])})}}><option value="">Start empty / choose template</option>{goalKinds.filter(k=>goalTemplates[k].length>0).map(k=><option key={k} value={k}>{goalNames[k]}</option>)}</select></label>}
+ <div className="subject-chips">{draft.subjects.map(s=><span key={s}>{s}<button type="button" aria-label={'Remove subject '+s} onClick={()=>patch({subjects:draft.subjects.filter(v=>v!==s)})}><X/></button></span>)}</div>
+ {!draft.subjects.length&&<p className="muted">Start with no subjects, or add your own below.</p>}
+ <div className="subject-add"><input aria-label="New subject or category" maxLength={85} value={subject} placeholder="Subject or preparation category" onChange={e=>setSubject(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();add()}}}/><button type="button" className="btn" onClick={add}><Plus/> Add</button></div>
+ {message&&<small role="status">{message}</small>}
+ </div></div>
 }

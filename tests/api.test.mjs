@@ -90,45 +90,79 @@ test('onboarding creates only own account plan and cannot overwrite an existing 
  assert.equal(stored.primaryGoal.kind,'custom')
  assert.equal((await createPlan(create({kind:'custom',name:''},'2027-11-30'))).status,400)
 })
-let admin
+let admin,clearedDeletion=0
 require.cache[require.resolve(join(root,'lib/supabase/admin.ts'))]={exports:{adminClient:()=>admin},loaded:true}
+require.cache[require.resolve(join(root,'lib/supabase/deletion-session.ts'))]={exports:{clearDeletedSession:async()=>{clearedDeletion++}},loaded:true}
 const account=require(join(root,'app/api/account/route.ts'))
 const removeAccount=(body={confirmation:'DELETE'},headers={})=>new Request(url+'/api/account',{method:'DELETE',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
-test('account removal fails closed, ignores foreign IDs, and deletes photos before Auth',async()=>{
+const freshSession=(method='password',age=0)=>({client:{auth:{signOut:async()=>({error:null}),getClaims:async()=>({data:{claims:{sub:owner,iat:Math.floor(Date.now()/1000),amr:[{method,timestamp:Math.floor(Date.now()/1000)-age}]}},error:null})}},user:{id:owner}})
+const other='other-owner'
+function deletionFixture({paths=[owner+'/nested/old.jpg',owner+'/new.jpg'],ready=true,markerFails=false,failRemove=false,failAuth=false}={}){
+ const files=new Set([...paths,other+'/photo.jpg']), users=new Set([owner,other]),seen=[]
+ const state={ready,markerFails,failRemove,failAuth,foreign:false}
+ const fixture={
+  async rpc(fn,args){
+   seen.push(fn)
+   if(fn==='sopaan_account_deletion_ready')return {data:state.ready,error:state.ready?null:{code:'PGRST202'}}
+   assert.deepEqual(args,{account_id:owner})
+   if(fn==='sopaan_begin_account_deletion')return {error:state.markerFails?{code:'42501'}:null}
+   assert.equal(fn,'sopaan_account_journal_keys')
+   return {data:[...files].filter(p=>state.foreign||p.startsWith(owner+'/')).map(name=>({name})),error:null}
+  },
+  storage:{from(bucket){assert.equal(bucket,'journal');return {async remove(keys){seen.push('storage');if(state.failRemove)return {error:{code:'storage_error'}};for(const key of keys){assert.ok(key.startsWith(owner+'/'));files.delete(key)}return {error:null}}}}},
+  auth:{admin:{async getUserById(id){assert.equal(id,owner);return users.has(id)?{data:{user:{id}},error:null}:{data:{user:null},error:{code:'user_not_found',status:404}}},async deleteUser(id,soft){seen.push('auth');assert.equal(id,owner);assert.equal(soft,false);assert.ok(![...files].some(p=>p.startsWith(owner+'/')));if(state.failAuth)return {error:{code:'delete_failed'}};users.delete(id);return {error:null}}}}
+ }
+ return {fixture,files,users,seen,state}
+}
+test('account removal rejects expired and stale sessions, foreign IDs and cross-site requests',async()=>{
  session={client:null,user:null}
  assert.equal((await account.DELETE(removeAccount())).status,401)
- session={client:{auth:{signOut:async()=>({error:null})}},user:{id:owner}}
- assert.equal((await account.DELETE(removeAccount({confirmation:'DELETE',owner:'someone-else'}))).status,400)
+ session=freshSession()
+ assert.equal((await account.DELETE(removeAccount({confirmation:'DELETE',owner:other}))).status,400)
  assert.equal((await account.DELETE(removeAccount({confirmation:'delete'}))).status,400)
  assert.equal((await account.DELETE(removeAccount(undefined,{'sec-fetch-site':'cross-site'}))).status,403)
+ session=freshSession('password',901)
+ assert.equal((await account.DELETE(removeAccount())).status,428)
+ session=freshSession('token_refresh')
+ assert.equal((await account.DELETE(removeAccount())).status,428)
+ session=freshSession()
  admin=null
  assert.equal((await account.DELETE(removeAccount())).status,503)
- const paths=[owner+'/nested/old.jpg',owner+'/new.jpg'],seen=[]
- let markerFails=true
- admin={
-  async rpc(fn,args){
-   assert.deepEqual(args,{account_id:owner})
-   seen.push(fn)
-   if(fn==='sopaan_begin_account_deletion')return {error:markerFails?{code:'missing'}:null}
-   assert.equal(fn,'sopaan_account_journal_keys');return {data:paths.map(name=>({name})),error:null}
-  },
-  storage:{from(bucket){assert.equal(bucket,'journal');return {async remove(keys){seen.push('storage');assert.deepEqual(keys,paths);paths.length=0;return {error:null}}}}},
-  auth:{admin:{async deleteUser(id,soft){seen.push('auth');assert.equal(id,owner);assert.equal(soft,false);assert.equal(paths.length,0);return {error:null}}}}
- }
- assert.equal((await account.DELETE(removeAccount())).status,503)
- assert.deepEqual(seen,['sopaan_begin_account_deletion'])
- markerFails=false
- assert.equal((await account.DELETE(removeAccount())).status,204)
- assert.deepEqual(seen.slice(1),['sopaan_begin_account_deletion','sopaan_account_journal_keys','storage','sopaan_account_journal_keys','auth'])
 })
-test('account deletion never deletes foreign paths or Auth when storage cleanup fails',async()=>{
- let deleted=false
- admin={
-  async rpc(fn){return fn==='sopaan_begin_account_deletion'?{error:null}:{error:null,data:[{name:'other-owner/photo.jpg'}]}},
-  storage:{from(){throw Error('must not delete')}},auth:{admin:{deleteUser(){deleted=true}}}
- }
+test('account removal fails closed before mutation when database migration or permissions are missing',async()=>{
+ session=freshSession()
+ const f=deletionFixture({ready:false});admin=f.fixture
+ const res=await account.DELETE(removeAccount())
+ assert.equal(res.status,503)
+ assert.equal((await res.json()).code,'MIGRATION_REQUIRED')
+ assert.deepEqual(f.seen,['sopaan_account_deletion_ready'])
+ f.state.ready=true;f.state.markerFails=true
  assert.equal((await account.DELETE(removeAccount())).status,503)
- assert.equal(deleted,false)
+ assert.equal(f.users.size,2);assert.equal(f.files.size,3)
+ assert.ok(!f.seen.includes('auth'))
+})
+test('password and Google sessions delete own photos before auth and leave another user untouched',async()=>{
+ for(const method of ['password','oauth']){
+  session=freshSession(method)
+  const f=deletionFixture();admin=f.fixture
+  const previous=clearedDeletion
+  assert.equal((await account.DELETE(removeAccount())).status,204)
+  assert.deepEqual(f.seen,['sopaan_account_deletion_ready','sopaan_begin_account_deletion','sopaan_account_journal_keys','storage','sopaan_account_journal_keys','auth'])
+  assert.deepEqual([...f.files],[other+'/photo.jpg']);assert.deepEqual([...f.users],[other])
+  assert.equal(clearedDeletion,previous+1)
+ }
+})
+test('account deletion refuses foreign paths, safely retries storage and auth failures',async()=>{
+ session=freshSession()
+ const f=deletionFixture();admin=f.fixture
+ f.state.foreign=true;assert.equal((await account.DELETE(removeAccount())).status,503)
+ assert.ok(!f.seen.includes('storage'));assert.ok(!f.seen.includes('auth'))
+ f.state.foreign=false;f.state.failRemove=true;assert.equal((await account.DELETE(removeAccount())).status,503)
+ assert.ok(!f.seen.includes('auth'));assert.equal(f.files.size,3)
+ f.state.failRemove=false;f.state.failAuth=true;assert.equal((await account.DELETE(removeAccount())).status,503)
+ assert.equal(f.files.size,1);assert.equal(f.users.size,2)
+ f.state.failAuth=false;assert.equal((await account.DELETE(removeAccount())).status,204)
+ assert.deepEqual([...f.users],[other])
 })
 
 let cookieValue,cleared
@@ -149,4 +183,27 @@ test('password update requires the signed-in recovery account and clears the rec
  assert.deepEqual(updates,['new-strong-password'])
  assert.equal(cleared,true)
  assert.equal((await passwordApi.POST(reset('another-password'))).status,401)
+})
+
+test('universal onboarding stores only selected goals, preserves each owner and persists active selection',async()=>{
+ const otherOwner='9be650d4-6c02-46f0-9d25-3dd88cbba759'
+ const db=new Map()
+ const client={from(table){assert.equal(table,'plans');return {
+  async upsert(row){if(!db.has(row.owner))db.set(row.owner,{data:row.data,version:row.version});return {error:null}},
+  update(value){const filter={};const q={eq(k,v){filter[k]=v;return q},select(){return q},async maybeSingle(){const row=db.get(filter.owner);if(!row||row.version!==filter.version)return {data:null,error:null};db.set(filter.owner,value);return {data:{version:value.version},error:null}}};return q}
+ }}}
+ const create=(goals)=>new Request(url+'/api/planner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goals,owner:otherOwner})})
+ const draft=(kind,name=model.goalNames[kind])=>({...model.newGoalDraft(kind),name,targetDate:'2027-11-30'})
+ session={client,user:{id:owner}}
+ assert.equal((await createPlan(create([draft('upsc'),draft('ssc')]))).status,204)
+ session={client,user:{id:otherOwner}}
+ assert.equal((await createPlan(create([draft('custom','History exam')]))).status,204)
+ const otherBefore=JSON.stringify(db.get(otherOwner))
+ session={client,user:{id:owner}}
+ const p=db.get(owner).data
+ assert.deepEqual(p.goals.map(g=>g.kind),['upsc','ssc']);assert.deepEqual(p.items,[])
+ const switched=model.selectPreparationGoal(p,p.goals[1].id)
+ assert.equal((await PUT(put(1,switched))).status,204)
+ assert.equal(model.selectedGoal(db.get(owner).data).kind,'ssc')
+ assert.equal(JSON.stringify(db.get(otherOwner)),otherBefore)
 })

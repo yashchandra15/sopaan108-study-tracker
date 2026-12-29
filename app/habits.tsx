@@ -1,24 +1,24 @@
 "use client"
 import {useState,useEffect,useRef,type CSSProperties,type FormEvent} from 'react'
 import {BookOpen,CodeXml,BriefcaseBusiness,RotateCcw,Sun,Dumbbell,GlassWater,Brain,Headphones,Moon,Heart,PenLine,Check,Plus,ChevronLeft,ChevronRight,Flame,NotebookPen,LayoutGrid,TableProperties,Trash2,X,Pencil,Link2,CalendarDays,ChartNoAxesColumn,Minus,CheckCheck,Target,ImagePlus} from 'lucide-react'
-import {type Plan,type Habit,type DailyLog,habitData,fmt,at,shift,week} from './model'
+import {type UniversalPlan,type Habit,type DailyLog,habitData,visibleHabits,fmt,at,shift,week} from './model'
 
 const icons=[BookOpen,CodeXml,BriefcaseBusiness,RotateCcw,Sun,Dumbbell,GlassWater,Brain,Headphones,Moon,Heart,PenLine]
 const names=['Study','Code','Work','Revise','Sun','Gym','Water','Mind','Listen','Sleep','Health','Write']
 const colors=['#ffdb43','#b69bff','#41dbc1','#ff8267','#61bcff','#ff729e','#a1da66','#ffa657']
 const colorNames=['Yellow','Purple','Teal','Coral','Blue','Pink','Green','Orange']
-const links={gate:'GATE',coding:'DSA & Coding',placement:'Placements',exam:'Other exams',revision:'Revision',none:'Manual'}
+const links={gate:'GATE',coding:'DSA & Coding',placement:'Placements',exam:'Exam study',study:'Selected goal',revision:'Revision',none:'Manual'}
 const style=(h:Habit)=>({'--hc':colors[h.color]} as CSSProperties)
 type Data=ReturnType<typeof habitData>
-type Save=(data:Plan,msg:string,after?:()=>void)=>Promise<void>
+type Save=(data:UniversalPlan,msg:string,after?:()=>void)=>Promise<void>
 const photoUrl=(id:string)=>'/api/journal?id='+encodeURIComponent(id)
 const discard=(id:string)=>fetch(photoUrl(id),{method:'DELETE'}).catch(()=>{})
 const asDate=(d:string)=>fmt(d,{day:'numeric',month:'short',year:'numeric'})
 const score=(a:Data[],d:string)=>a.length?Math.round(100*a.reduce((n,x)=>n+x.fraction(d),0)/a.length):0
 function Glyph({h}:{h:Habit}){const Icon=icons[h.icon];return <span className="hglyph"><Icon/></span>}
 function Ring({pct,children}:{pct:number,children:React.ReactNode}){return <span className="hring" style={{background:'conic-gradient(var(--ring) '+pct+'%,var(--railbg) 0)'}}><b>{children}</b></span>}
-export function HabitStrip({plan,today,open}:{plan:Plan,today:string,open:()=>void}){
- const all=(plan.habits||[]).map(h=>habitData(h,plan.items,today))
+export function HabitStrip({plan,today,open}:{plan:UniversalPlan,today:string,open:()=>void}){
+ const all=visibleHabits(plan).map(h=>habitData(h,plan.items,today))
  return <button className="hstrip" onClick={open}>
  <Ring pct={score(all,today)}><Flame/></Ring>
  <span><strong>Daily habits</strong><small>{all.filter(x=>x.complete(today)).length} of {all.length} done today</small></span>
@@ -39,15 +39,15 @@ async function upload(file:File){
  if(!res.ok)throw Error()
  return ((await res.json()) as {id:string}).id
 }
-export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,save:Save,saving:boolean,error:string}){
- const habits=plan.habits||[]
+export function Habits({plan,today,save,saving,error}:{plan:UniversalPlan,today:string,save:Save,saving:boolean,error:string}){
+ const habits=visibleHabits(plan)
  const [date,setDate]=useState(today),[matrix,setMatrix]=useState(false),[due,setDue]=useState(false)
  const [modal,setModal]=useState(''),[draft,setDraft]=useState<Habit|null>(null),[focus,setFocus]=useState(''),[log,setLog]=useState<DailyLog>({})
  const [photo,setPhoto]=useState<File|null>(null),[preview,setPreview]=useState(''),[working,setWorking]=useState(false),[problem,setProblem]=useState('')
  const ref=useRef<HTMLDialogElement>(null),prev=useRef(today)
- useEffect(()=>{if(!modal&&date===prev.current)setDate(today);prev.current=today},[today])
+ useEffect(()=>{const former=prev.current;prev.current=today;if(!modal&&date===former&&today!==former){const task=setTimeout(()=>setDate(d=>d===former?today:d),0);return ()=>clearTimeout(task)}},[today,modal,date])
  useEffect(()=>{if(modal){ref.current?.showModal();ref.current?.scrollTo(0,0)}else ref.current?.close()},[modal])
- useEffect(()=>{if(!photo){setPreview('');return}const url=URL.createObjectURL(photo);setPreview(url);return ()=>URL.revokeObjectURL(url)},[photo])
+ useEffect(()=>{if(!photo)return;const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setPreview(reader.result)};reader.readAsDataURL(photo);return ()=>{reader.onload=null;reader.abort()}},[photo])
  const days=week(date),locked=saving||working
  const data=habits.map(h=>habitData(h,plan.items,today))
  const active=data.find(x=>x.h.id===focus)
@@ -58,7 +58,7 @@ export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,sa
  const back=(days:number)=>{const d=shift(date,days);setDate(d>today?today:d)}
  function close(){setModal('');setDraft(null);setPhoto(null);setProblem('')}
  function edit(h?:Habit){
-  setDraft(h||{id:crypto.randomUUID(),name:'',start:date,color:habits.length%8,icon:4,link:'none',kind:'Check',unit:'',target:1,logs:{}})
+  setDraft(h||{id:crypto.randomUUID(),name:'',start:date,color:habits.length%8,icon:4,link:'none',track:plan.activeGoalId,kind:'Check',unit:'',target:1,logs:{}})
   setModal('edit')
  }
  function open(x:Data,d=date,mode='log'){
@@ -68,7 +68,7 @@ export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,sa
   setModal(mode)
  }
  function update(h:Habit,msg:string,after?:()=>void){
-  const next=habits.some(v=>v.id===h.id)?habits.map(v=>v.id===h.id?h:v):[...habits,h]
+  const next=plan.habits.some(v=>v.id===h.id)?plan.habits.map(v=>v.id===h.id?h:v):[...plan.habits,h]
   return save({...plan,habits:next},msg,after)
  }
  function change(x:Data,d:string,record:DailyLog,msg:string,after?:()=>void){
@@ -90,7 +90,7 @@ export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,sa
    const unit=draft.kind==='Check'?'':draft.unit.trim()||(draft.kind==='Measure'?'min':'times')
    await update({...draft,name:draft.name.trim(),unit},create?'Habit added':'Changes saved',()=>{setDue(false);close()})
   }else if(modal==='delete'&&draft){
-   await save({...plan,habits:habits.filter(h=>h.id!==draft.id)},'Habit removed',()=>{Object.values(draft.logs).forEach(v=>{if(v.photo)discard(v.photo)});close()})
+   await save({...plan,habits:plan.habits.filter(h=>h.id!==draft.id)},'Habit removed',()=>{Object.values(draft.logs).forEach(v=>{if(v.photo)discard(v.photo)});close()})
   }else if(modal==='log'&&active){
    const prevPhoto=active.h.logs[date]?.photo
    let uploaded='',saved=false
@@ -128,7 +128,7 @@ export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,sa
   </article>
  }
  function entry(x:Data){
-  const h=x.h,src=preview||(log.photo?photoUrl(log.photo):'')
+  const h=x.h,src=(photo?preview:'')||(log.photo?photoUrl(log.photo):'')
   return <><div className="hidentity" style={style(h)}><Glyph h={h}/><div><h3>{h.name}</h3><small>{asDate(date)}</small></div></div>
    {h.kind==='Check'?<label className="checklabel"><input type="checkbox" checked={!!log.value} onChange={e=>setLog({...log,value:e.target.checked?1:0})}/>Completed</label>:<label>Daily total · target {h.target} {h.unit}<div className="hnumber">
    <button type="button" className="btn" onClick={()=>setLog({...log,value:Math.max(0,(log.value||0)-1)})} aria-label="Decrease"><Minus/></button>
@@ -138,7 +138,7 @@ export function Habits({plan,today,save,saving,error}:{plan:Plan,today:string,sa
    {h.link!=='none'&&<div className="hsync"><Link2/>From {links[h.link]} · {h.kind==='Check'?(x.auto[date]?'Done':'Pending'):(x.auto[date]||0)+' min'}<button type="button" className="link" onClick={()=>setLog({...log,value:x.auto[date]||0})}>Use study log</button></div>}
    <label>Journal note<textarea rows={4} maxLength={3500} placeholder="Aaj kya seekha? What will you try tomorrow?" value={log.note||''} onChange={e=>setLog({...log,note:e.target.value})}/></label>
    {src&&<img className="hphoto" src={src} alt="Journal attachment"/>}
-   <div className="between"><label className="btn hfile"><ImagePlus/>{src?'Change photo':'Add photo'}<input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f){setPhoto(f);setProblem('')}e.target.value=''}}/></label>{src&&<button type="button" className="link" onClick={()=>{setPhoto(null);setLog({...log,photo:undefined})}}>Remove photo</button>}</div>
+   <div className="between"><label className="btn hfile"><ImagePlus/>{src?'Change photo':'Add photo'}<input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f){setPreview('');setPhoto(f);setProblem('')}e.target.value=''}}/></label>{src&&<button type="button" className="link" onClick={()=>{setPhoto(null);setLog({...log,photo:undefined})}}>Remove photo</button>}</div>
    {h.link!=='none'&&<small className="muted">Manual entries override this day’s habit only. Your study log stays unchanged.</small>}</>
  }
  function stats(x:Data){

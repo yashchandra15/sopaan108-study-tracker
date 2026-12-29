@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type {ReactNode} from 'react'
 import {ThemeToggle} from './appearance'
 export function AuthShell({children}:{children:ReactNode}){
@@ -13,5 +14,5 @@ export function SetupMessage(){
 export function DataMessage(){
  return <AuthShell><h1>Couldn’t load your plan</h1>
  <p>Please try again. If this is a fresh deployment, run the Supabase migration in the SQL Editor.</p>
- <a className="btn primary" href="/">Try again</a><a className="link" href="/login?account=1">Switch account</a></AuthShell>
+ <Link className="btn primary" href="/">Try again</Link><a className="link" href="/login?account=1">Switch account</a></AuthShell>
 }

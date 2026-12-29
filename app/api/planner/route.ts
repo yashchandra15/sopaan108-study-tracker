@@ -1,5 +1,5 @@
 import {authenticatedClient} from '../../../lib/supabase/server'
-import {planner,initialPlan,onboardingSchema,stamp} from '../../model'
+import {planner,initialPlan,onboardingSchema,universalOnboardingSchema,createUniversalPlan,stamp} from '../../model'
 
 export async function PUT(req:Request){
  const {client,user}=await authenticatedClient()
@@ -26,11 +26,13 @@ export async function POST(req:Request){
  if(!req.headers.get('content-type')?.startsWith('application/json'))return new Response(null,{status:415})
  let body:unknown
  try{body=await req.json()}catch{return new Response(null,{status:400})}
+ const universal=universalOnboardingSchema.safeParse(body)
  const checked=onboardingSchema.safeParse(body)
- if(!checked.success)return new Response(null,{status:400})
+ if(!universal.success&&!checked.success)return new Response(null,{status:400})
  const displayName=user.user_metadata?.full_name||user.user_metadata?.name
  const name=typeof displayName==='string'&&displayName.trim()?displayName.trim().slice(0,45):'Student'
- const initial=initialPlan(stamp(),checked.data.primaryGoal,checked.data.examDate,name,()=>crypto.randomUUID())
+ const initial=universal.success?createUniversalPlan(stamp(),universal.data.goals,name):checked.success?initialPlan(stamp(),checked.data.primaryGoal,checked.data.examDate,name,()=>crypto.randomUUID()):null
+ if(!initial)return new Response(null,{status:400})
  const {error}=await client.from('plans').upsert({owner:user.id,version:1,data:initial},{onConflict:'owner',ignoreDuplicates:true})
  if(error){console.error('Plan creation failed',error.code);return new Response(null,{status:500})}
  return new Response(null,{status:204})

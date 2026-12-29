@@ -1,3 +1,5 @@
+import {cookies} from 'next/headers'
+import {deletionReceipt} from '../../lib/supabase/deletion-session'
 import {redirect} from 'next/navigation'
 import {AuthShell,SetupMessage} from '../auth-ui'
 import {AuthForm} from './auth-form'
@@ -9,6 +11,7 @@ export default async function Login({searchParams}:{searchParams:Promise<{error?
  const params=await searchParams
  const {user}=await authenticatedClient()
  if(user&&!params.account&&!params.reset&&!params.deleted&&params.mode!=='forgot')redirect('/')
+ const deletedConfirmed=params.deleted==='1'&&!user&&(await cookies()).get(deletionReceipt)?.value==='confirmed'
  const initialMode=params.mode==='forgot'?'forgot':params.mode==='signup'?'signup':'login'
- return <AuthShell><AuthForm callbackError={!!params.error} signedIn={!!user&&initialMode!=='forgot'} initialMode={initialMode} statusMessage={params.reset?'Your password was updated.':params.deleted?'Your account was deleted.':''}/></AuthShell>
+ return <AuthShell><AuthForm callbackError={!!params.error} signedIn={!!user&&initialMode!=='forgot'} initialMode={initialMode} statusMessage={params.reset?'Your password was updated.':deletedConfirmed?'Your account and associated personal data have been permanently deleted.':''}/></AuthShell>
 }

@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import {useRef,useState,type FormEvent} from 'react'
 import {browserClient} from '../../lib/supabase/client'
 import {Mail,ArrowRight,LogOut} from 'lucide-react'
@@ -47,7 +48,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
    window.location.assign(data.url)
   }catch(e){setError(authMessage(e,'google'));finish()}
  }
- if(signedIn)return <><h1>You're signed in</h1>{statusMessage&&<p role="status" className="auth-message">{statusMessage}</p>}<a className="btn primary" href="/">Open dashboard</a><SignOut/><a className="link auth-privacy" href="/privacy">Privacy notice</a></>
+ if(signedIn)return <><h1>You&apos;re signed in</h1>{statusMessage&&<p role="status" className="auth-message">{statusMessage}</p>}<Link className="btn primary" href="/">Open dashboard</Link><SignOut/><a className="link auth-privacy" href="/privacy">Privacy notice</a></>
  return <>
  <div className="auth-heading"><h1>{mode==='login'?'Sign in to Sopaan108':mode==='signup'?'Create your account':'Reset password'}</h1><p>{mode==='login'?'Sign in to continue your preparation.':mode==='signup'?'Create an account to keep your study progress synced.':'We’ll send a reset link to your email.'}</p></div>
  {mode!=='forgot'&&<>

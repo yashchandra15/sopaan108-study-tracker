@@ -2,9 +2,9 @@
 
 **Every Step Counts**
 
-Sopaan108 is a study planner for B.Tech CSE students balancing GATE, coding practice and campus placements.
+Sopaan108 is a universal, multi-goal study planner for examinations, coding practice and campus placements.
 
-- GATE, DSA and placements dashboards, study sessions, goals, deadlines and notes
+- Goal-specific subjects, dashboards, study sessions, goals, deadlines and notes (GATE, UPSC CSE, SSC CGL, banking, CAT, JEE, NEET, placements, coding, university or custom)
 - Daily practice, progress and time comparisons, weekly timetable and study streaks
 - Habit check-ins, count/measure goals, heatmaps and journal photo attachments
 - Spaced revision suggestions with editable 1, 3, 7 and 21-day intervals
@@ -21,7 +21,7 @@ Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. 
 ### 1. Supabase
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard).
-2. Open **SQL Editor**. If this is a fresh project, run the [initial migration](supabase/migrations/20261229000000_initial.sql). For both new and existing projects, run the additive [account-deletion migration](supabase/migrations/20261229010000_account_deletion.sql). It adds a deletion marker and restrictive write checks without changing existing plans or photos.
+2. Open **SQL Editor**. If this is a fresh project, run the [initial migration](supabase/migrations/20261229000000_initial.sql). For both new and existing projects, run the standalone additive [account-deletion repair migration](supabase/migrations/20261230000000_account_deletion_repair.sql). It installs the deletion marker, restrictive write checks, a database preflight and refreshes the PostgREST schema cache. It is safe even if the earlier deletion migration has already run; it does not reset or delete plans or photos. Run `select public.sopaan_account_deletion_ready();` as the SQL Editor administrator and verify it returns true. Do not run the initial migration again on a configured project.
 3. Open the project's **Connect** dialog or **Settings → API Keys**. Copy the project URL and its publishable key (legacy anon key is also supported). Never put a secret or service-role key in a NEXT_PUBLIC_ variable.
 4. In **Authentication → URL Configuration**, set Site URL to your deployed Vercel origin. Add allowed redirect URLs for `https://YOUR-VERCEL-DOMAIN/auth/callback` and `http://localhost:3000/auth/callback`. Also allow those URLs with `?next=/reset-password` appended for password recovery. Use exact origins for preview deployments you intend to test.
 5. Email signup and password login work with the Supabase email provider. Leave email confirmation enabled. Keep the confirmation template using Supabase's standard confirmation URL. For password recovery, follow the email template instructions below. Configure your own SMTP provider for production email delivery.
@@ -69,7 +69,7 @@ npm start
 
 ## Data and migration from the original Sites app
 
-The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. New Supabase accounts choose their preparation goal and target date; existing Supabase plans keep their data and retain their GATE countdown fallback. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
+The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. New Supabase accounts choose preparation goals, editable subjects, dates and daily targets. Existing Supabase plans are normalized on read and saved in the same JSONB row on the next successful edit. Stable item and habit IDs are retained, each legacy track becomes a separate goal, and the old selected track remains active. Legacy shared manual or revision habits remain shared. The GATE fallback date is a legacy planning value, not an official exam schedule. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
 
 Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. Only the authenticated account-deletion server route uses a privileged key. The key must never appear in client code, screenshots or commits.
 
@@ -77,8 +77,8 @@ Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per
 
 ### Sign-in and onboarding
 - Open /login on desktop and mobile, sign in with email, test the password visibility and theme buttons, and check the secondary Create account button.
-- After confirmation or first Google sign-in, choose GATE, placements, coding or another exam and a target date. Custom exams begin empty; add a topic and subject using the editor. Known tracks get editable unscheduled sample topics.
-- Use Settings to change goal/date. Existing items (including completed items, mock tests, revisions, habits and journal photos) remain untouched. Adding suggested topics is optional and deduplicated. The stable Other exams track retains earlier custom-exam work. Existing plans need no onboarding or data rewrite. The legacy exam date is retained as a fallback, not a verified official schedule.
+- After confirmation or first Google sign-in, choose one or more of eleven preparation-goal types, target dates, daily study targets and editable subject templates. Custom examinations start empty unless a template is selected. No fabricated topic tasks or test scores are added. Select a goal in the sidebar and add the subjects and topics you need.
+- Use Settings → Manage goals to edit the goal, date, daily target, selected subjects, archive/restore goals, and switch the active workspace. Existing progress is preserved; removed subjects remain accessible in All topics, and generated habit targets stay unchanged when the daily study target changes. Compare preparation across subjects or, explicitly, across unarchived goals via Prep balance. Existing users need no onboarding reset.
 - Test independently with a previous account containing progress. The existing version-checking mechanism remains in use.
 
 ### Password recovery
@@ -94,5 +94,5 @@ In Authentication → Email Templates → Reset password, keep the default templ
 Use the actual deployed Site URL in Supabase. For development, use a separate test project or an appropriate Site URL. The app supports both the standard same-browser PKCE and the token-hash recovery callback. If using email link scanners or SMTP click tracking, disable link rewriting/check how one-time links are handled. Reset links are governed by Supabase's configured expiry; after a valid callback the app allows 15 minutes to set the password. Test the email delivery, valid link, password mismatch, weak password, link reuse, expiry, and sign-in with the new password. The app suppresses account-specific errors for failed sign-in and does not bypass Supabase's duplicate-email protection.
 
 ### Account deletion and privacy
-Run the account-deletion migration before enabling the server-only key in Vercel, then redeploy. The route refuses to delete if the admin credential or migration is missing. Use **a disposable test account**: create tasks, notes and habits and upload a journal photo, then Settings → Delete my account, type DELETE, and confirm. Verify that the user, plan row and journal files are gone and a second test account remains unaffected. If deletion is interrupted, retry from the same account; new plan/photo writes remain blocked while deletion is pending. Backups, exported files and provider logs are not handled by the in-app deletion process.
+Run the account-deletion repair migration before redeploying; confirm the database preflight returns true. Ensure Vercel Production has the correct project’s server-only secret or service-role key. A recent verified password or OAuth sign-in (within 15 minutes) is required; refresh alone is insufficient. The route refuses to delete if the admin credential or migration is missing. Use **a disposable test account**: create tasks, notes and habits and upload a journal photo, then Settings → Delete my account, type DELETE, and confirm. Verify that the user, plan row and journal files are gone and a second disposable test account remains unaffected. Do not test deletion on a real user. Logs include a safe request reference, stage and error code to diagnose missing migrations, privileges or storage failures; they never log secrets or photos. If deletion is interrupted, retry from the same account; new plan/photo writes remain blocked while deletion is pending. Backups, exported files and provider logs are not handled by the in-app deletion process.
 The public /privacy page is based on source behavior. Before making it public, review the marked unknowns (privacy contact, applicable requirements, provider setup, retention, backups, and regions) and update the notice with verified details.

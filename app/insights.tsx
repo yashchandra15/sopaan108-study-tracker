@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Bell, CalendarPlus, ChevronRight, Pencil, Plus, Trash2, Hourglass, TrendingUp, ListChecks, Check, RotateCcw} from 'lucide-react'
-import {fmt,groups,mistakeTags,shift,type Item,type Mistake} from './model'
+import {fmt,mistakeTags,shift,type Item,type Mistake} from './model'
 import {intervals,suggested,results,scorePercent,calendar,reminders,diffDays} from './study'
 
 export function FocusBar({title,date,today,events,open}:{title:string,date:string,today:string,events:ReturnType<typeof reminders>,open:(m:string)=>void}){
@@ -62,7 +62,7 @@ export function MockFields({item,patch,today,subjects=[]}:{subjects?:string[],it
  <small>Entering a score marks this mock completed. Check the completion date below.</small>
  <div className="between"><h3>Mistake tags</h3><button className="link" type="button" disabled={errors.length>=100} onClick={()=>patch({mistakes:[...errors,{subject:item.group,tag:'Concept',count:1}]})}><Plus/>Add mistake</button></div>
  {!errors.length&&<small>Log mistakes by subject to see which areas need revision.</small>}
- <datalist id="mistake-subjects">{Array.from(new Set([...groups[item.track],...(item.track===3?[]:groups[0]),...subjects])).map(g=><option key={g}>{g}</option>)}</datalist>
+ <datalist id="mistake-subjects">{Array.from(new Set(subjects)).map(g=><option key={g}>{g}</option>)}</datalist>
  {errors.map((m,k)=><div key={k} className="mistake">
  <div className="between"><label>Weak subject<input maxLength={85} list="mistake-subjects" required value={m.subject} onChange={e=>change(k,{subject:e.target.value})} placeholder="e.g. DBMS"/></label>
  <button type="button" className="icon" aria-label={'Remove mistake '+(k+1)} onClick={()=>patch({mistakes:errors.filter((_,j)=>j!==k)})}><Trash2/></button></div>

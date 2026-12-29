@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useSyncExternalStore, type ReactNode } from "react"
 import { ThemeProvider, useTheme } from "next-themes"
 import { Moon, Sun, Monitor } from "lucide-react"
 
@@ -38,8 +38,7 @@ const choices = [
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme()
-  const [ready, setReady] = useState(false)
-  useEffect(() => setReady(true), [])
+  const ready = useSyncExternalStore(() => () => {}, () => true, () => false)
   return (
     <div className="theme-settings">
       <h3>Appearance</h3>

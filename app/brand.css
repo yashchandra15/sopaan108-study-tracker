@@ -1,0 +1,50 @@
+/* The supplied 1842 x 854 artwork has wide blank margins on either side. */
+.sopaan-brand {
+  --brand-width: 138px;
+  display: block;
+  width: var(--brand-width);
+  flex: none;
+  aspect-ratio: 1200 / 854;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 14px;
+  color: #0a1b20;
+  padding: 0;
+  isolation: isolate;
+}
+.sopaan-brand img {
+  width: 153.5%;
+  height: auto;
+  max-width: none;
+  position: absolute;
+  left: -26.75%;
+  top: 2%;
+  mix-blend-mode: multiply;
+}
+.side-brand {
+  padding: 0;
+  gap: 6px;
+  justify-content: space-between;
+}
+aside { padding-top: 19px }
+nav small:first-child { margin-top: 24px }
+@media (max-width: 1200px) {
+  .sopaan-brand { --brand-width: 133px }
+}
+@media (max-height: 850px) {
+  aside { padding-top: 12px }
+  nav small:first-child { margin-top: 16px }
+  .side-brand .sopaan-brand { --brand-width: 124px }
+}
+@media (max-width: 960px) {
+  .mobile { display: grid; grid-template-columns: 1fr auto 1fr; padding: 7px 0; margin-bottom:18px }
+  .mobile-tools { justify-self:end }
+  .mobile .sopaan-brand { --brand-width: 107px; border-radius: 11px }
+  .mobile .icon {justify-self:start}
+  .mobile .sopaan-brand {background:var(--bg)}
+  [data-theme="dark"] .mobile .sopaan-brand {background:white}
+}
+@media (max-width: 360px) {
+  .mobile .sopaan-brand { --brand-width: 98px }
+}

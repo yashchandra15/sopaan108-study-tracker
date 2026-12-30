@@ -24,7 +24,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
    if(mode==='forgot'){
     const {error}=await auth.resetPasswordForEmail(email.trim(),{redirectTo:callback+'?next=/reset-password'})
     if(error)throw error
-    setMessage('If an account exists for this email, check your inbox (including spam) for a password reset link. Open the latest link in the same browser if possible.')
+    setMessage('If an account exists for this email, check your inbox (including spam) for the latest reset email. Open its link in the same browser or enter its verification code below.')
    }else if(mode==='signup'){
     if(password.length<8){setError('Use a password with at least 8 characters.');return}
     const {data,error}=await auth.signUp({email:email.trim(),password,options:{emailRedirectTo:callback,data:{full_name:name.trim()}}})
@@ -50,7 +50,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
  }
  if(signedIn)return <><h1>You&apos;re signed in</h1>{statusMessage&&<p role="status" className="auth-message">{statusMessage}</p>}<Link className="btn primary" href="/">Open dashboard</Link><SignOut/><a className="link auth-privacy" href="/privacy">Privacy notice</a></>
  return <>
- <div className="auth-heading"><h1>{mode==='login'?'Sign in to Sopaan108':mode==='signup'?'Create your account':'Reset password'}</h1><p>{mode==='login'?'Sign in to continue your preparation.':mode==='signup'?'Create an account to keep your study progress synced.':'We’ll send a reset link to your email.'}</p></div>
+ <div className="auth-heading"><h1>{mode==='login'?'Sign in to Sopaan108':mode==='signup'?'Create your account':'Reset password'}</h1><p>{mode==='login'?'Sign in to continue your preparation.':mode==='signup'?'Create an account to keep your study progress synced.':'We’ll send a password reset email.'}</p></div>
  {mode!=='forgot'&&<>
  <button type="button" className="btn auth-google" disabled={busy} onClick={google}><span aria-hidden="true" className="google-letter">G</span>{busy?'Please wait…':'Continue with Google'}</button>
  <div className="auth-or"><span>or use email</span></div></>}
@@ -66,6 +66,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
  <button disabled={busy} className="btn primary" type="submit">{busy?'Please wait…':mode==='login'?'Sign in':mode==='signup'?'Create account':'Send reset link'}{mode==='forgot'?<Mail/>:<ArrowRight/>}</button>
  </fieldset>
  </form>
+ {mode==='forgot'&&<a className="btn auth-secondary" href="/reset-password/code">Enter email verification code</a>}
  <a className="link auth-privacy" href="/privacy">Privacy notice</a>
  <div className="auth-switch">{mode==='login'?<>New to Sopaan108? <button type="button" className="btn auth-secondary" disabled={busy} onClick={()=>change('signup')}>Create account</button></>:<button type="button" className="link" disabled={busy} onClick={()=>change('login')}>Back to sign in</button>}</div>
  </>

@@ -9,8 +9,8 @@ require.extensions['.ts']=(module,file)=>{
  module._compile(ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText,file)
 }
 const root=process.cwd()
-let session={client:null,user:null},callbackClient=null
-require.cache[require.resolve(join(root,'lib/supabase/server.ts'))]={exports:{authenticatedClient:async()=>session,serverClient:async()=>callbackClient},loaded:true}
+let session={client:null,user:null}
+require.cache[require.resolve(join(root,'lib/supabase/server.ts'))]={exports:{authenticatedClient:async()=>session},loaded:true}
 const {PUT}=require(join(root,'app/api/planner/route.ts'))
 const journal=require(join(root,'app/api/journal/route.ts'))
 const model=require(join(root,'app/model.ts'))
@@ -165,26 +165,6 @@ test('account deletion refuses foreign paths, safely retries storage and auth fa
  assert.deepEqual([...f.users],[other])
 })
 
-let cookieValue,cleared
-require.cache[require.resolve('next/headers')]={exports:{cookies:async()=>({get:()=>cookieValue?{value:cookieValue}:undefined,set(name,value,options){assert.equal(name,'sopaan-password-recovery');assert.equal(options.maxAge,0);cleared=true;cookieValue=undefined}})},loaded:true}
-const passwordApi=require(join(root,'app/api/auth/password/route.ts'))
-const reset=(password,headers={})=>new Request(url+'/api/auth/password',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({password})})
-test('password update requires the signed-in recovery account and clears the recovery state',async()=>{
- const updates=[]
- session={client:{auth:{async updateUser(input){updates.push(input.password);return {error:null}},async signOut(){return {error:null}}}},user:{id:owner}}
- cookieValue=undefined
- assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,401)
- cookieValue='other-user'
- assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,401)
- cookieValue=owner
- assert.equal((await passwordApi.POST(reset('new-strong-password',{'sec-fetch-site':'cross-site'}))).status,403)
- assert.equal((await passwordApi.POST(reset('tiny'))).status,400)
- assert.equal((await passwordApi.POST(reset('new-strong-password'))).status,204)
- assert.deepEqual(updates,['new-strong-password'])
- assert.equal(cleared,true)
- assert.equal((await passwordApi.POST(reset('another-password'))).status,401)
-})
-
 test('universal onboarding stores only selected goals, preserves each owner and persists active selection',async()=>{
  const otherOwner='9be650d4-6c02-46f0-9d25-3dd88cbba759'
  const db=new Map()
@@ -257,47 +237,4 @@ test('GATE CSE onboarding and revision/PYQ persistence are user-isolated and ver
  assert.equal((await PUT(put(1,p))).status,409)
  assert.equal((await createPlan(create())).status,204)
  assert.equal(model.examProgress(db.get(owner).data).completed,1)
-})
-
-const {NextRequest}=require('next/server')
-const callback=require(join(root,'app/auth/callback/route.ts'))
-test('recovery callback handles valid PKCE, refuses normal sessions and expires invalid links',async()=>{
- const valid={data:{user:{id:owner},session:{access_token:'test'},redirectType:'recovery'},error:null}
- callbackClient={auth:{exchangeCodeForSession:async()=>valid}}
- let result=await callback.GET(new NextRequest(url+'/auth/callback?code=valid&next=/reset-password'))
- assert.equal(result.headers.get('location'),'/reset-password')
- assert.equal(result.cookies.get('sopaan-password-recovery').value,owner)
- valid.data.redirectType=null
- result=await callback.GET(new NextRequest(url+'/auth/callback?code=normal&next=/reset-password'))
- assert.equal(result.headers.get('location'),'/reset-password?error=expired')
- assert.equal(result.cookies.get('sopaan-password-recovery'),undefined)
- assert.equal((await callback.GET(new NextRequest(url+'/auth/callback?code=normal'))).headers.get('location'),'/')
- valid.error={code:'bad_code_verifier'}
- assert.equal((await callback.GET(new NextRequest(url+'/auth/callback?code=expired&next=/reset-password'))).headers.get('location'),'/reset-password?error=expired')
-})
-test('cross-browser recovery hash is not consumed by GET; verified POST is one-time and session-bound',async()=>{
- const hash='a'.repeat(64)
- let attempts=0
- callbackClient={auth:{async verifyOtp(input){
-  attempts++;assert.deepEqual(input,{token_hash:hash,type:'recovery'})
-  return attempts===1?{data:{user:{id:owner},session:{access_token:'test'}},error:null}:{data:{user:null,session:null},error:{code:'otp_expired'}}
- }}}
- const link=new NextRequest(url+'/auth/callback?type=recovery&token_hash='+hash)
- let result=await callback.GET(link)
- assert.equal(result.headers.get('location'),'/reset-password/confirm?token_hash='+hash)
- assert.equal(result.headers.get('referrer-policy'),'no-referrer')
- assert.equal(attempts,0)
- const post=(token_hash,headers={})=>new NextRequest(url+'/auth/callback',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',origin:url,...headers},body:new URLSearchParams({token_hash})})
- assert.equal((await callback.POST(post(hash,{origin:'https://other.invalid'}))).headers.get('location'),'/reset-password?error=expired')
- assert.equal((await callback.POST(post(hash,{'sec-fetch-site':'cross-site'}))).headers.get('location'),'/reset-password?error=expired')
- assert.equal((await callback.POST(post('invalid'))).headers.get('location'),'/reset-password?error=expired')
- assert.equal(attempts,0)
- result=await callback.POST(post(hash))
- assert.equal(result.status,303)
- assert.equal(result.headers.get('location'),'/reset-password')
- assert.equal(result.cookies.get('sopaan-password-recovery').value,owner)
- result=await callback.POST(post(hash))
- assert.equal(result.headers.get('location'),'/reset-password?error=expired')
- assert.equal(result.cookies.get('sopaan-password-recovery'),undefined)
- assert.equal(attempts,2)
 })

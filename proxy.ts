@@ -4,6 +4,12 @@ import {supabaseConfig} from './lib/supabase/config'
 
 export async function proxy(request:NextRequest){
   let response=NextResponse.next({request})
+  // These handlers own their response cookies. Never refresh an old session
+  // in middleware while a password recovery or OAuth exchange writes a new one.
+  if(['/auth/callback','/api/auth/password','/reset-password/confirm','/reset-password/code'].includes(request.nextUrl.pathname)){
+    response.headers.set("Cache-Control","private, no-store, max-age=0")
+    return response
+  }
   const config=supabaseConfig()
   if(!config)return response
   const supabase=createServerClient(config.url,config.key,{

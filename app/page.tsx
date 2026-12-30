@@ -8,7 +8,16 @@ import {OnboardingForm} from './onboarding/onboarding-form'
 import {AuthShell,SetupMessage,DataMessage} from './auth-ui'
 export const dynamic="force-dynamic"
 
-export default async function Home(){
+export default async function Home({searchParams}:{searchParams:Promise<{code?:string,sb_flow_id?:string,type?:string,next?:string}>}){
+ // Supabase may fall back to Site URL when a callback URL is not allowlisted.
+ // Preserve the flow identifier and let the verified callback handle the code.
+ const params=await searchParams
+ if(typeof params.code==='string'&&params.code.length>0&&params.code.length<=1024){
+  const query=new URLSearchParams({code:params.code})
+  if(typeof params.sb_flow_id==='string')query.set('sb_flow_id',params.sb_flow_id)
+  if(params.type==='recovery'||params.next==='/reset-password')query.set('next','/reset-password')
+  redirect('/auth/callback?'+query)
+ }
  if(!supabaseConfig())return <SetupMessage/>
  const {client,user}=await authenticatedClient()
  if(!client||!user)redirect('/login')

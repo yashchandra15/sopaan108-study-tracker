@@ -1,8 +1,10 @@
 "use client"
 import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Settings,Plus,Clock3,ChevronLeft,ChevronRight,ChevronDown,Flame,Menu,X,Check,Ellipsis,Trash2,Timer,Search,Flag,NotebookPen,CheckCircle2,Sun,Sunset,Moon,Copy} from 'lucide-react'
-import {examFor,firstPhase,phaseLabel} from './exams'
+import {examFor,firstPhase,phaseLabel,examDateNote} from './exams'
 import {ExamOverview,ExamDetails,ExamPYQs} from './exam-panels'
+import {SyllabusWorkspace,TopicFields,PYQFields,PYQSummary,StructuredMockFields,SmartPreparation,ExamAnalytics} from './exam-workspace'
+import {autoRevisions,topicWeakScore,weakScore} from './exam-tools'
 import {Habits,HabitStrip} from './habits'
 import {ThemeToggle, AppearanceSettings} from './appearance'
 import {FocusBar,Alerts,Dates,MockFields,MockCharts} from './insights'
@@ -11,9 +13,9 @@ import Art from './art'
 import Brand from './brand'
 import {ManageGoals} from './manage-goals'
 import {SignOut} from './login/auth-form'
-import {kinds,blank,stamp,fmt,shift,week,duration,streak,scheduled,order,priority,at,targetDateSchema,selectedGoal,goalItems,goalColor,subjectStats,selectPreparationGoal,addSubject,updatePreparationGoal,type UniversalPlan,type PreparationGoal,type Kind,type Item} from './model'
-const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details"]
-const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen]
+import {examProgress,mockSummary,pyqStatsSchema,kinds,blank,stamp,fmt,shift,week,duration,streak,scheduled,order,priority,at,targetDateSchema,selectedGoal,goalItems,goalColor,subjectStats,selectPreparationGoal,addSubject,updatePreparationGoal,type UniversalPlan,type PreparationGoal,type Kind,type Item} from './model'
+const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics"]
+const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
 const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
@@ -66,12 +68,12 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  const [base,setBase]=useState(todayKey),[reviews,setReviews]=useState<string[]>([])
  const [prompt,setPrompt]=useState(false)
  const activeGoal=selectedGoal(plan),track=activeGoal.id,color=goalColor(activeGoal),allItems=plan.items,items=goalItems(plan),days=week(day),count=streak(items,today)
- const subjects=activeGoal.subjects,topicCards=subjectStats(plan),exam=examFor(activeGoal.kind),supportsPYQ=activeGoal.kind==='gate'||!!exam
+ const subjects=activeGoal.subjects,exam=examFor(activeGoal.kind),catalogProgress=examProgress(plan),topicCards=subjectStats(plan).map(c=>{const r=catalogProgress?.subjectRows.find(r=>r.subject.name===c.name);return r?{...c,total:r.total,done:r.completed}:c}),supportsPYQ=activeGoal.kind==='gate'||!!exam
  const dialog=useRef<HTMLDialogElement>(null)
  const selected=items.filter(i=>i.date===day&&scheduled(i)).sort(order)
  const logged=items.filter(i=>studied(i)&&i.done===day)
  const total=sum(logged.map(i=>i.actual))
- const queue=items.filter(i=>i.kind==='Revision'&&!i.done).sort((a,b)=>a.date.localeCompare(b.date)||order(a,b))
+ const queue=items.filter(i=>i.kind==='Revision'&&!i.done).sort((a,b)=>Number(b.date<=today)-Number(a.date<=today)||(exam?.tools?.autoRevision?(weakScore(items,b.group)+topicWeakScore(items,b.revisionOf??b.id))-(weakScore(items,a.group)+topicWeakScore(items,a.revisionOf??a.id)):0)||a.date.localeCompare(b.date)||order(a,b))
  const events=reminders(items)
  const active=day===today
  const isNew=!items.some(i=>i.id===edit?.id)
@@ -87,6 +89,8 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  function show(i:Item){setError('');setReviews([]);setPrompt(false);setRemove(false);setEdit(i);setModal('item')}
  function add(kind:Kind=defaultKind,date=day,t=track){
   const i=blank(kind,t,kind==='Session'&&date>today?today:date,newId())
+  if(kind==='Mock test'&&exam?.tools?.structuredMocks)i.minutes=180
+  if(kind==='PYQ'&&exam?.tools?.pyqTracking)i.pyq={year:Math.min(2026,Number(today.slice(0,4))),paper:'',correct:0,incorrect:0,skipped:0,bookmarks:'',mistakeNotes:''}
   if(kind==='Note'||kind==='Goal'){i.date='';i.minutes=0}
   if(group!=='All subjects'&&['Topic','PYQ','Session','Mock test','Revision'].includes(kind))i.group=group
   show(i)
@@ -95,7 +99,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  function suggest(d:string){setBase(d);setReviews(exam?exam.studyPlan.revisionIntervalsDays.map(n=>shift(d,n)):suggested(d))}
  function series(i:Item,auto=false){
   const d=i.done||(!i.done&&i.date>today?i.date:today)
-  show({...blank('Revision',i.track,shift(d,1),newId()),title:i.title,notes:i.notes,group:i.group})
+  show({...blank('Revision',i.track,shift(d,1),newId()),title:i.title,notes:i.notes,group:i.group,revisionOf:i.kind==='Topic'?i.id:i.revisionOf})
   setPrompt(auto);suggest(d)
  }
  async function deleteAccount(confirmation:string){
@@ -119,13 +123,17 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  }
  function store(i:Item,msg="Saved"){
   const found=allItems.find(x=>x.id===i.id)
-  const offer=i.done&&!found?.done&&['Topic','Session'].includes(i.kind)
+  const automatic=!!(exam?.tools?.autoRevision&&i.kind==='Topic'&&i.done&&!found?.done)
+  const offer=!automatic&&i.done&&!found?.done&&['Topic','Session'].includes(i.kind)
   const withSubject=i.group.trim()&&(!found||found.group!==i.group)&&!subjects.some(s=>s.toLowerCase()===i.group.trim().toLowerCase())?addSubject(plan,i.track,i.group):plan
-  save({...withSubject,items:found?allItems.map(x=>x.id===i.id?i:x):[...allItems,i]},msg,offer?()=>series(i,true):undefined)
+  const next={...withSubject,items:found?withSubject.items.map(x=>x.id===i.id?i:x):[...withSubject.items,i]}
+  const result=automatic?autoRevisions(next,activeGoal,i):next
+  save(result,result.items.length>next.items.length?msg+' · Revision schedule added':msg,offer?()=>series(i,true):undefined)
  }
  function toggle(i:Item){
+  if(i.kind==='Mock test'&&i.mockRows&&!i.done&&!mockSummary(i.mockRows).valid){show(i);return}
   const done=i.done?'':today
-  store({...i,done,actual:done&&studied(i)&&!i.syllabusTopicId?i.minutes:0},done?i.syllabusTopicId?'Topic completed':studied(i)?'Done! Logged '+minutes(i.minutes):'Goal completed':'Marked as pending')
+  store({...i,done,actual:done&&studied(i)?(i.syllabusTopicId?i.actual:i.minutes):0},done?i.syllabusTopicId?'Topic completed':studied(i)?'Done! Logged '+minutes(i.minutes):'Goal completed':'Marked as pending')
  }
  function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
@@ -154,10 +162,13 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
   const i={...edit,title:edit.title.trim(),group:edit.group.trim()}
   if(i.kind==='Mock test'){
    i.score=i.score.trim()
-   if(i.score&&scorePercent(i.score)===null&&items.find(x=>x.id===i.id)?.score!==i.score)return setError('Use a score like 42/60 or 70%, between zero and the maximum.')
+   if(i.mockRows){const result=mockSummary(i.mockRows);if(!result.valid)return setError('Full mock must contain 65 questions, 100 marks and the official 15/13/72 section split.');i.score=result.score+'/100';i.done=i.done||today;i.actual=i.actual||180}
+   if(!i.mockRows&&i.score&&scorePercent(i.score)===null&&items.find(x=>x.id===i.id)?.score!==i.score)return setError('Use a score like 42/60 or 70%, between zero and the maximum.')
    if(i.mistakes?.some(m=>!m.subject.trim()))return setError('Add a subject for each mistake.')
    i.mistakes=i.mistakes?.map(m=>({...m,subject:m.subject.trim()}))
   }
+  if(i.kind==='PYQ'&&exam?.tools?.pyqTracking&&!i.pyq)i.pyq={year:Math.min(2026,Number(today.slice(0,4))),paper:'',correct:0,incorrect:0,skipped:0,bookmarks:'',mistakeNotes:''}
+  if(i.kind==='PYQ'&&i.pyq&&!pyqStatsSchema.safeParse(i.pyq).success)return setError('Enter valid PYQ counts and paper year.')
   if(i.kind==='Revision'&&reviews.length){
    const chosen=reviews.filter(Boolean)
    if(!chosen.length)return setError('Select at least one review date.')
@@ -178,7 +189,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  function navBtn(n:number){const Icon=icons[n];return <button key={n} className={'navbtn '+(page===n?'active':'')} onClick={()=>go(n)}><Icon/>{n===4?(activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[n]}{n===8&&!!queue.filter(i=>i.date<=today).length&&<b>{queue.filter(i=>i.date<=today).length}</b>}</button>}
  function row(i:Item,context="list"){
  const compact=context==='queue',daily=context==='daily',log=context==='log',checkable=!['Session','Note'].includes(i.kind)&&!log
- const detail=[i.kind==='Goal'||i.kind==='Note'?i.kind:'',i.group,!daily&&i.date&&!log?(i.date===today?'Today':fmt(i.date)):'',!daily&&!compact&&!log?timeText(i.time):'',i.deadline?'Due '+fmt(i.deadline):'',i.score?'Score '+i.score:'',...(i.mistakes||[]).map(m=>m.subject+' · '+m.tag+' × '+m.count)].filter(Boolean).join(' · ')
+ const detail=[i.kind==='Goal'||i.kind==='Note'?i.kind:'',i.group,!daily&&i.date&&!log?(i.date===today?'Today':fmt(i.date)):'',!daily&&!compact&&!log?timeText(i.time):'',i.deadline?'Due '+fmt(i.deadline):'',i.score?'Score '+i.score:'',i.pyq?i.pyq.year+' · '+(i.pyq.correct+i.pyq.incorrect)+' attempted · '+(i.pyq.correct+i.pyq.incorrect?Math.round(i.pyq.correct/(i.pyq.correct+i.pyq.incorrect)*100)+'% accuracy':'no attempts'):'',...(i.mistakes||[]).map(m=>m.subject+' · '+m.tag+' × '+m.count)].filter(Boolean).join(' · ')
  return <div key={i.id} className={'row '+(i.done&&!log?'finished ':'')+context}>
  {compact?<span className={'tile c'+color}>{activeGoal.kind==='coding'?<CodeXml/>:activeGoal.kind==='placements'?<BriefcaseBusiness/>:<BookOpen/>}</span>:checkable?<button className="checkbox" disabled={saving} role="checkbox" aria-checked={!!i.done} aria-label={'Complete '+i.title} onClick={()=>toggle(i)}>{i.done&&<Check size={15} strokeWidth={3}/>}</button>:<span className={'tile c'+color}>{i.kind==="Note"?<NotebookPen/>:<Clock3/>}</span>}
  <button className="rowtext" onClick={()=>show(i)}><strong>{i.title}</strong>
@@ -219,19 +230,20 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  const list=scheduledWeek.filter(i=>i.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
  return <div key={d} className="dayline"><button className={'daytitle '+(d===today?'orange':'')} onClick={()=>jump(d)}><b>{dayName(d)} {dd(d)}</b><small>{duration(sum(list.map(i=>i.minutes)))}</small></button><div className="blocks">{list.map(i=><button key={i.id} className={'block c'+color} onClick={()=>show(i)}><small>{timeText(i.time)||i.group||activeGoal.name} · {minutes(i.minutes)}</small><strong>{i.done?'✓ ':''}{i.title}</strong></button>)}<button className="icon" aria-label={'Add task on '+longDate(d)} onClick={()=>add('Topic',d)}><Plus/></button></div></div>})}</section>}
  function progress(){
- return <div className="cols"><div className="stack"><section className="panel"><div className="between wrap"><h2>Study log</h2>{!active&&<button className="link" onClick={()=>setDay(today)}>Today</button>}<span className="muted">{fmt(day,{day:'numeric',month:'long',year:'numeric'})}</span></div>{dates}
+ return <>{exam?.tools?.analytics&&<ExamAnalytics exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>} {exam?.tools?.analytics&&<MockCharts items={items.filter(i=>i.kind==='Mock test')} show={show}/>}<div className="cols"><div className="stack"><section className="panel"><div className="between wrap"><h2>Study log</h2>{!active&&<button className="link" onClick={()=>setDay(today)}>Today</button>}<span className="muted">{fmt(day,{day:'numeric',month:'long',year:'numeric'})}</span></div>{dates}
  {logged.map(i=>row(i,'log'))}{!logged.length&&<div className="empty">Complete a task or log a study session to see it here.</div>}
  {day<=today&&<button className="addrow" onClick={()=>add('Session')}><Plus/>Log session</button>}</section>
  {dailySummary}
  <section className="panel"><h2>Study streak</h2><div className="graphsum">{count} {count===1?'day':'days'}</div><p className="muted">Complete a task or log a session each day to build your streak. Days reset at midnight IST.</p></section></div>
- <div className="stack">{bars}{balance}</div></div>}
+ <div className="stack">{bars}{balance}</div></div></>}
  function collection(){
+ if(exam?.tools?.topicDetails&&(page===4||page===11))return <SyllabusWorkspace key={track+':'+page+':'+group} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} subject={group} priorityOnly={page===11} show={show} toggle={toggle} add={()=>add('Topic')} revise={revise} log={i=>show({...blank('Session',track,today,newId()),title:'Study: '+i.title.slice(0,130),group:i.group,relatedTopicId:i.id})}/>
  const notes=page===3,topics=isTrackPage(page)
  const all=items.filter(i=>notes?i.kind==='Goal'||i.kind==='Note':topics?i.kind===(page===6?'PYQ':'Topic'):i.kind===defaultKind)
  const subjectNames=Array.from(new Set([...subjects,...all.map(i=>i.group||'Other')]))
  const filtered=all.filter(i=>(filter==='All'||(notes?i.kind===filter:filter==='Completed'?!!i.done:filter==='Pending'?!i.done:!i.done&&!!i.date&&i.date<=today))&&(notes||group==='All subjects'||(i.group||'Other')===group)&&[i.title,i.notes,i.group].join(' ').toLowerCase().includes(query.toLowerCase()))
- .sort((a,b)=>Number(!!a.done)-Number(!!b.done)||priority(a)-priority(b)||(a.deadline||a.date||'z').localeCompare(b.deadline||b.date||'z')||order(a,b))
- return <>{page===6&&exam&&<ExamPYQs exam={exam}/>} {page===7&&<MockCharts items={all} show={show}/>}<section className="panel list"><div className="between wrap"><h2>{notes?'My goals & notes':topics?(group==='All subjects'?(page===6?'Previous-year questions':activeGoal.name+' topics'):group):page===7?'Test schedule & scores':'Revision schedule'}</h2>
+ .sort((a,b)=>Number(!!a.done)-Number(!!b.done)||(page===8&&exam?.tools?.autoRevision?(weakScore(items,b.group)+topicWeakScore(items,b.revisionOf??b.id))-(weakScore(items,a.group)+topicWeakScore(items,a.revisionOf??a.id)):0)||priority(a)-priority(b)||(a.deadline||a.date||'z').localeCompare(b.deadline||b.date||'z')||order(a,b))
+ return <>{page===6&&exam&&<ExamPYQs exam={exam}/>} {page===6&&exam?.tools?.pyqTracking&&<PYQSummary items={all} show={show}/>}  {page===7&&<MockCharts items={all} show={show}/>}<section className="panel list"><div className="between wrap"><h2>{notes?'My goals & notes':topics?(group==='All subjects'?(page===6?'Previous-year questions':activeGoal.name+' topics'):group):page===7?'Test schedule & scores':'Revision schedule'}</h2>
  <span className="muted">{notes?all.filter(i=>i.kind==='Goal'&&!i.done).length+' open goals':all.filter(i=>i.done).length+' of '+all.length+' completed'}</span></div>
  {page===8&&<div className="series-info"><span>{exam?'Suggested revision schedule: '+exam.studyPlan.revisionIntervalsDays.map(n=>n===0?'same day':n+' days').join(', ')+'. Edit any date.':'Review after 1, 3, 7 and 21 days, or choose your own dates.'}</span><button className="link" onClick={()=>{add('Revision',today);suggest(today)}}><RotateCcw/>Plan a series</button></div>}
  <div className="filters"><label className="search"><Search/><input placeholder="Search by title, subject or notes" value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -252,7 +264,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
  <div className="goal-switch"><label htmlFor="active-goal">Preparation goal</label><select id="active-goal" value={track} disabled={saving} onChange={e=>{const next=selectPreparationGoal(plan,Number(e.target.value));save(next,'Goal switched',()=>go(0))}}>{plan.goals.filter(g=>!g.archived).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button className="link" onClick={()=>{setMenu(false);setModal('manage')}}>Manage goals</button></div>
  <nav><small>Workspace</small>{[0,9,1,2,3].map(navBtn)}
- <small>Preparation</small>{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</nav>
+ <small>Preparation</small>{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</nav>
  <div className="asidefoot">
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>
@@ -264,7 +276,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
  <div className="actions">{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></div></header>
- {page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/>:collection()}</>}
+ {page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}
  {error&&!modal&&<div className="toast error" role="alert">{error}<button onClick={()=>setError('')}><X/></button></div>}
@@ -273,7 +285,7 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  <div className="between"><h2>{modal==='delete-account'?'Delete my account':modal==='alerts'?'Reminders':modal==='exam'?activeGoal.name+' countdown':modal==='manage'?'Manage goals':modal==='subject'?'Add subject':prompt?'Plan your revisions':modal==='settings'?'Settings':modal==='copy'?'Copy week':remove?'Delete item?':isNew?isLog?'Log session':'Add '+(edit?.kind.toLowerCase()||'task'):'Edit '+edit?.kind.toLowerCase()}</h2><button type="button" className="icon" onClick={close} disabled={saving} aria-label="Close"><X/></button></div>
  {modal==='alerts'?<Alerts today={today} events={events} show={show}/>:modal==='exam'?<>
  <label>Target date<input type="date" required name="examDate" defaultValue={activeGoal.targetDate}/></label>
- <p className="muted">Choose your target date. Verify any official exam dates yourself. The countdown uses India Standard Time.</p>
+ <p className="muted">{exam?examDateNote(exam,activeGoal.examSettings?.year,activeGoal.targetDate):'Choose your target date. Verify official dates yourself.'} The countdown uses India Standard Time.</p>
  </>:modal==='delete-account'?<div className="account-danger"><p>This permanently deletes your login, saved plan, progress, habits, notes and journal photos. It cannot be undone.</p><label>Type DELETE to confirm<input name="confirmation" required pattern="DELETE" autoComplete="off" placeholder="DELETE" disabled={saving}/></label>{saving&&<p role="status">Deleting your account…</p>}{reauth&&<a className="btn" href="/login?account=1">Sign in again to verify identity</a>}</div>:modal==='manage'?<ManageGoals plan={plan} today={today} saving={saving} save={(data,msg)=>{void save(data,msg,()=>go(0))}}/>:modal==='subject'?<label>Subject or preparation category<input name="subject" required maxLength={85} autoFocus placeholder="e.g. Current affairs"/></label>:modal==='settings'?<>
  <AppearanceSettings/>
  <SignOut disabled={saving}/>
@@ -281,32 +293,36 @@ export default function Planner({initial,version,todayKey,hour}:{initial:Univers
  <button type="button" className="btn" onClick={()=>setModal('manage')}><Target/>Manage goals</button><p className="muted">Your plan uses India Standard Time. Completed tasks log their planned duration unless you edit the actual minutes.</p><div className="account-danger"><a className="link" href="/privacy">Privacy notice</a><button type="button" className="btn danger" disabled={saving} onClick={()=>{setError('');setModal('delete-account')}}><Trash2/>Delete my account</button></div></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
  {prompt&&<div className="review-intro"><strong>{edit.title}</strong><p className="muted">Study logged. Pick dates for 30-minute reviews. You can edit each one in the queue.</p></div>}
  {!prompt&&<>
- <div className="pair">{isNew&&!reviews.length&&<label>Type<Select label="Type" value={edit.kind} options={kinds.filter(k=>supportsPYQ||k!=='PYQ')} change={v=>{const kind=v as Kind;patch({kind,score:'',mistakes:undefined,minutes:edit.minutes||30,date:kind==='Session'?today:edit.date||day,done:'',actual:0})}}/></label>}
+ <div className="pair">{isNew&&!reviews.length&&<label>Type<Select label="Type" value={edit.kind} options={kinds.filter(k=>supportsPYQ||k!=='PYQ')} change={v=>{const kind=v as Kind;patch({kind,score:'',mistakes:undefined,pyq:undefined,mockRows:undefined,topicDetails:undefined,relatedTopicId:undefined,minutes:kind==='Mock test'&&exam?.tools?.structuredMocks?180:edit.minutes||30,date:kind==='Session'?today:edit.date||day,done:'',actual:0})}}/></label>}
  <label>Preparation goal<input value={activeGoal.name} readOnly/></label></div>
  <label>Title<input required autoFocus maxLength={140} placeholder={isLog?'What did you study?':isGoal?'What is your milestone?':'Enter a topic or task'} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
  <div className="pair">
- <label>Subject or skill<input list="groups" placeholder="Choose or type" maxLength={85} value={edit.group} onChange={e=>patch({group:e.target.value})}/><datalist id="groups">{Array.from(new Set([...subjects,...items.filter(i=>i.group).map(i=>i.group)])).map(g=><option key={g}>{g}</option>)}</datalist></label>
- {!isLog&&!isNote&&<label>Priority<Select label="Priority" value={edit.priority} options={["High","Normal","Low"]} change={v=>patch({priority:v as Item["priority"]})}/></label>}</div>
+ <label>Subject or skill<input list="groups" placeholder="Choose or type" maxLength={85} value={edit.group} readOnly={!!edit.syllabusTopicId} onChange={e=>patch({group:e.target.value,relatedTopicId:undefined})}/><datalist id="groups">{Array.from(new Set([...subjects,...items.filter(i=>i.group).map(i=>i.group)])).map(g=><option key={g}>{g}</option>)}</datalist></label>
+ {!isLog&&!isNote&&!(edit.kind==='Topic'&&exam?.tools?.topicDetails)&&<label>Priority<Select label="Priority" value={edit.priority} options={["High","Normal","Low"]} change={v=>patch({priority:v as Item["priority"]})}/></label>}</div>
  </>}
  {edit.kind==='Revision'&&isNew&&<>
  {!prompt&&<label className="checklabel"><input type="checkbox" checked={!!reviews.length} onChange={()=>{setError('');if(reviews.length){patch({date:reviews.find(Boolean)||edit.date});setReviews([])}else{suggest(today);patch({done:'',deadline:'',actual:0})}}}/>Use spaced revision dates</label>}
  {!!reviews.length&&<Dates base={base} setBase={suggest} dates={reviews} revisionIntervals={exam?.studyPlan.revisionIntervalsDays} update={ds=>{setError('');setReviews(ds)}}/>}</>}
  {!prompt&&<>
  {studied(edit)&&<div className="pair">
- {!reviews.length&&<label>{isLog?'Session date':edit.kind==='Revision'?'Review date':'Planned date'}<input type="date" max={isLog?today:undefined} required={edit.kind!=='Topic'} value={edit.date} onChange={e=>patch({date:e.target.value})}/></label>}
+ {!reviews.length&&<label>{isLog?'Session date':edit.kind==='Revision'?'Review date':'Planned date'}<input type="date" max={isLog?today:undefined} required={!['Topic','PYQ'].includes(edit.kind)} value={edit.date} onChange={e=>patch({date:e.target.value})}/></label>}
  <label>Duration (min)<input type="number" min={edit.syllabusTopicId?0:1} max="1440" required value={edit.syllabusTopicId?edit.minutes:edit.minutes||''} onChange={e=>patch({minutes:+e.target.value})}/></label></div>}
  {!isNote&&!isLog&&<div className="pair">{!isGoal&&<label>Start time<input type="time" value={edit.time} onChange={e=>patch({time:e.target.value})}/></label>}
  {!reviews.length&&<label>Deadline<input type="date" value={edit.deadline} onChange={e=>patch({deadline:e.target.value})}/></label>}</div>}
- {edit.kind==='Mock test'&&<MockFields item={edit} patch={patch} today={today} subjects={Array.from(new Set([...subjects,...items.filter(i=>i.group).map(i=>i.group)]))}/>}
+ {(edit.kind==='PYQ'||edit.kind==='Session')&&exam?.tools?.topicDetails&&<label>Related syllabus topic (optional)<select value={edit.relatedTopicId??''} onChange={e=>patch({relatedTopicId:e.target.value||undefined})}><option value="">No specific topic</option>{items.filter(i=>i.kind==='Topic'&&i.group===edit.group).map(i=><option key={i.id} value={i.id}>{i.title}</option>)}</select></label>}
+ {edit.kind==='Topic'&&exam?.tools?.topicDetails&&<TopicFields item={edit} patch={patch} exam={exam}/>}
+ {edit.kind==='PYQ'&&exam?.tools?.pyqTracking&&<PYQFields item={edit} patch={patch} today={today}/>}
+ {edit.kind==='Mock test'&&exam?.tools?.structuredMocks&&<StructuredMockFields item={edit} patch={patch} today={today}/>}
+ {edit.kind==='Mock test'&&<MockFields item={edit} patch={patch} today={today} subjects={Array.from(new Set([...subjects,...items.filter(i=>i.group).map(i=>i.group)]))} structured={!!edit.mockRows} topics={exam?.tools?.topicDetails?items.filter(i=>i.kind==='Topic'):[]}/>}
  <label>Notes<textarea rows={3} maxLength={5000} placeholder="Key points, doubts or links…" value={edit.notes} onChange={e=>patch({notes:e.target.value})}/></label>
- {!isLog&&!isNote&&!reviews.length&&<label className="checklabel"><input type="checkbox" checked={!!edit.done} onChange={e=>patch({done:e.target.checked?today:'',actual:e.target.checked&&!edit.syllabusTopicId?edit.minutes:0})}/>Completed</label>}
+ {!isLog&&!isNote&&!reviews.length&&<label className="checklabel"><input type="checkbox" checked={!!edit.done} onChange={e=>patch({done:e.target.checked?today:'',actual:e.target.checked?(edit.syllabusTopicId?edit.actual:edit.minutes):0})}/>Completed</label>}
  {edit.done&&!isLog&&<div className="pair"><label>Completed on<input type="date" max={today} required value={edit.done} onChange={e=>patch({done:e.target.value})}/></label>{!isGoal&&<label>Actual minutes<input type="number" required min={edit.syllabusTopicId?0:1} max={1440} value={edit.syllabusTopicId?edit.actual:edit.actual||''} onChange={e=>patch({actual:+e.target.value})}/></label>}</div>}
  </>}
  </>}
  {error&&<p className="err" role="alert">{error}</p>}
  {modal!=='alerts'&&modal!=='manage'&&<footer>
- {modal==='item'&&!isNew&&!remove&&<button disabled={saving} className="icon red" type="button" aria-label="Delete item" onClick={()=>setRemove(true)}><Trash2/></button>}
- {remove?<><button type="button" className="btn" onClick={()=>setRemove(false)}>Cancel</button><button className="btn danger" type="button" disabled={saving} onClick={()=>save({...plan,items:allItems.filter(i=>i.id!==edit?.id)},'Deleted')}>Delete</button></>:modal==='copy'?<button className="btn primary" type="button" disabled={saving} onClick={()=>{const copies=currentWeek.map(i=>({...i,date:shift(i.date,7),id:newId(),syllabusTopicId:undefined,title:i.syllabusTopicId?'Practice: '+i.title:i.title,minutes:i.syllabusTopicId&&i.minutes===0?30:i.minutes,done:'',score:'',mistakes:undefined,actual:0,deadline:i.deadline?shift(i.deadline,7):''}));save({...plan,items:[...allItems,...copies]},'Week copied',()=>changeWeek(1))}}>Copy to next week</button>:<>
+ {modal==='item'&&!isNew&&!remove&&!edit?.syllabusTopicId&&<button disabled={saving} className="icon red" type="button" aria-label="Delete item" onClick={()=>setRemove(true)}><Trash2/></button>}
+ {remove?<><button type="button" className="btn" onClick={()=>setRemove(false)}>Cancel</button><button className="btn danger" type="button" disabled={saving} onClick={()=>save({...plan,items:allItems.filter(i=>i.id!==edit?.id)},'Deleted')}>Delete</button></>:modal==='copy'?<button className="btn primary" type="button" disabled={saving} onClick={()=>{const copies=currentWeek.map(i=>({...i,date:shift(i.date,7),id:newId(),syllabusTopicId:undefined,topicDetails:undefined,pyq:undefined,mockRows:undefined,revisionOf:undefined,relatedTopicId:undefined,title:i.syllabusTopicId?'Practice: '+i.title:i.title,minutes:i.syllabusTopicId&&i.minutes===0?30:i.minutes,done:'',score:'',mistakes:undefined,actual:0,deadline:i.deadline?shift(i.deadline,7):''}));save({...plan,items:[...allItems,...copies]},'Week copied',()=>changeWeek(1))}}>Copy to next week</button>:<>
  <button className="btn" type="button" onClick={close} disabled={saving}>{prompt?'Skip':'Cancel'}</button>
  <button className={"btn "+(modal==='delete-account'?'danger':'primary')} type="submit" disabled={saving}>{modal==='delete-account'?(saving?'Deleting your account…':'Permanently delete account'):saving?'Saving…':reviews.length?'Add revisions':isLog&&isNew?'Log session':'Save'}</button></>}
  </footer>}</form></dialog></div>

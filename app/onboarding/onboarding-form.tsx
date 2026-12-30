@@ -5,7 +5,7 @@ import {newGoalDraft,universalOnboardingSchema,type GoalDraft} from '../model'
 import {SignOut} from '../login/auth-form'
 import {Plus,Trash2} from 'lucide-react'
 export function OnboardingForm(){
- const [goals,setGoals]=useState<GoalDraft[]>(()=>[newGoalDraft()]),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [goals,setGoals]=useState<GoalDraft[]>(()=>[newGoalDraft('gate-cse')]),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const lock=useRef(false)
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(lock.current)return

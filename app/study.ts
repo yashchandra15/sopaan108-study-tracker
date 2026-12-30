@@ -1,4 +1,4 @@
-import {shift,at,mistakeTags,legacyTargetDate,type Item} from './model'
+import {shift,at,mistakeTags,legacyTargetDate,mockSummary,type Item} from './model'
 
 export const examDefault=legacyTargetDate
 export const intervals=[1,3,7,21]
@@ -16,7 +16,7 @@ export function results(items:Item[]){
  const map=new Map<string,{name:string,counts:number[],total:number}>()
  for(const i of items){
   if(i.kind!=='Mock test'||!i.done)continue
-  const pct=scorePercent(i.score)
+  const pct=i.mockRows&&mockSummary(i.mockRows).valid?mockSummary(i.mockRows).score:scorePercent(i.score)
   if(pct!==null)scores.push({i,pct})
   for(const m of i.mistakes||[]){
    const name=m.subject.trim(), key=name.toLowerCase()

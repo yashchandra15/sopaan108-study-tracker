@@ -2,7 +2,7 @@
 import {useState,type FormEvent} from 'react'
 import {BookOpen,CalendarDays,ExternalLink,Plus,ClipboardList} from 'lucide-react'
 import {examProgress,fmt,importExamTopics,missingExamTopics,updatePreparationGoal,examSettingsSchema,type UniversalPlan,type PreparationGoal} from './model'
-import {firstPhase,phaseLabel,resourceUrl,type ExamCatalogEntry,type ExamResource,type ExamSettings} from './exams'
+import {firstPhase,phaseLabel,resourceUrl,examDateNote,type ExamCatalogEntry,type ExamResource,type ExamSettings} from './exams'
 import {diffDays} from './study'
 
 type Save=(data:UniversalPlan,message:string)=>void
@@ -17,9 +17,9 @@ function Countdown({name,date,today}:{name:string;date:string;today:string}){
 }
 export function ExamOverview({exam,plan,goal,today,open,topics}:Props&{open:()=>void;topics:()=>void}){
  const p=examProgress(plan,goal)!
- return <section className="panel exam-overview"><div className="between wrap"><h2>{exam.stream} · {exam.cycle.label}</h2><button className="link" onClick={open}>Exam details & study plan <ExternalLink/></button></div>
+ return <section className="panel exam-overview"><div className="between wrap"><h2>{exam.stream} · {goal.examSettings?.year??exam.cycle.label}</h2><button className="link" onClick={open}>Exam details & study plan <ExternalLink/></button></div>
  <div className="exam-countdowns">{Object.entries(p.settings.phaseDates).map(([phase,date])=><Countdown key={phase} name={phaseLabel(phase)} date={date} today={today}/>)}</div>
- <p className="muted exam-note">Dates are based on the supplied dataset, pending official verification. You can edit them in Exam details.</p>
+ <p className="muted exam-note">{examDateNote(exam,goal.examSettings?.year,goal.targetDate)} You can edit dates in Exam details.</p>
  <div className="exam-kpis"><button className="exam-kpi" onClick={topics}><small>Overall syllabus</small><strong>{p.percent}%</strong><span>{p.completed} of {p.total} selected syllabus topics</span><Meter value={p.completed} max={p.total}/></button><button className="exam-kpi" onClick={open}><small>Preparation plan</small><strong>{hours(p.actual)} / {p.targetHours}h</strong><span>{exam.studyPlan.totalHours} hour default · customizable</span><Meter value={p.actual} max={p.targetHours*60}/></button></div>
  </section>
 }
@@ -30,7 +30,7 @@ function ResourceLink({r}:{r:ExamResource}){
 export function ExamPYQs({exam}:{exam:ExamCatalogEntry}){
  const resources=exam.resources.filter(r=>r.year)
  if(!resources.length)return null
- return <section className="panel exam-section"><div className="between"><h2>Previous-year resources</h2><BookOpen/></div><p className="muted">Choose a year and locate the matching PDF in its shared folder. Individual file URLs are included only where the dataset supplies them.</p>{resources.sort((a,b)=>(b.year??0)-(a.year??0)).map(r=><ResourceLink key={r.id} r={r}/>)}</section>
+ return <section className="panel exam-section"><div className="between"><h2>Previous-year resources</h2><BookOpen/></div><p className="muted">{exam.tools?.pyqTracking?'Choose the year tab and CS paper/session on the official download page, including its answer key. No question text is copied.':'Choose a year and locate the matching PDF in its shared folder. Individual file URLs are included only where the dataset supplies them.'}</p>{resources.sort((a,b)=>(b.year??0)-(a.year??0)).map(r=><ResourceLink key={r.id} r={r}/>)}</section>
 }
 export function CutoffChart({exam}:{exam:ExamCatalogEntry}){
  const data=exam.cutoffHistory,phases=Object.keys(data.maxMarks)
@@ -72,18 +72,18 @@ function StudyPlan({exam,plan,goal,saving,save}:{exam:ExamCatalogEntry;plan:Univ
 export function ExamDetails({exam,plan,goal,today,saving,save,topics,pyqs}:Props&{saving:boolean;save:Save;topics:()=>void;pyqs:()=>void}){
  const progress=examProgress(plan,goal)!,missing=missingExamTopics(goal,plan.items)
  return <div className="exam-detail-stack">
- <section className="panel exam-section"><div className="between wrap"><h2>{exam.name} · {exam.stream}</h2><span className="tag c3">{exam.cycle.label}</span></div><p>{exam.organization} · {exam.post}</p><div className="exam-countdowns">{Object.entries(progress.settings.phaseDates).map(([phase,date])=><Countdown key={phase} name={phaseLabel(phase)} date={date} today={today}/>)}</div><p className="muted exam-note">Reported dates; verify the official notification. This curriculum is for {exam.stream} only.</p>
+ <section className="panel exam-section"><div className="between wrap"><h2>{exam.name} · {exam.stream}</h2><span className="tag c3">{goal.examSettings?.year??exam.cycle.label}</span></div><p>{exam.organization} · {exam.post}</p><div className="exam-countdowns">{Object.entries(progress.settings.phaseDates).map(([phase,date])=><Countdown key={phase} name={phaseLabel(phase)} date={date} today={today}/>)}</div><p className="muted exam-note">{exam.tools?.yearSelection?examDateNote(exam,goal.examSettings?.year,goal.targetDate):'Reported dates; verify the official notification.'} This curriculum is for {exam.stream} only.</p>
  <div className="between wrap"><b>{progress.completed} / {progress.total} syllabus topics · {progress.percent}%</b><button className="link" onClick={topics}>Open syllabus <ClipboardList/></button></div><Meter value={progress.completed} max={progress.total}/>
  {missing.length>0&&<button className="btn" disabled={saving} onClick={()=>save(importExamTopics(plan,goal.id),missing.length+' syllabus topics imported')}><Plus/>Restore {missing.length} missing template topics</button>}
- <details><summary>Recruitment cycle, vacancies and eligibility</summary><FactList values={{...exam.cycle,status:label(exam.cycle.status)}}/><h3>Eligibility</h3><FactList values={exam.eligibility}/></details>
- <details><summary>Exam pattern and marks</summary><FactList values={exam.phases}/><div className="exam-table-wrap"><table><thead><tr><th>Subject</th><th>Section</th><th>Prelims questions</th><th>Prelims marks</th></tr></thead><tbody>{exam.subjects.map(s=><tr key={s.id}><th>{s.name}</th><td>{label(s.section)}</td><td>{s.prelimsQuestions??'—'}</td><td>{s.prelimsMarks??'—'}</td></tr>)}</tbody></table></div></details>
+ <details><summary>{exam.tools?.yearSelection?'Exam cycle and eligibility':'Recruitment cycle, vacancies and eligibility'}</summary><FactList values={{...exam.cycle,status:label(exam.cycle.status)}}/><h3>Eligibility</h3><FactList values={exam.eligibility}/></details>
+ <details><summary>Exam pattern and marks</summary><FactList values={exam.phases}/>{exam.tools?.priorityTopics?<><p className="muted">Official: 15 GA + 13 combined mathematics + 72 core CS. Ranges below are estimates from GeeksforGeeks, not official quotas.</p><div className="exam-table-wrap"><table><thead><tr><th>Subject</th><th>Marks guidance</th></tr></thead><tbody>{exam.subjects.map(s=><tr key={s.id}><th>{s.name}</th><td>{s.weightage?.official?'15 fixed':s.weightage?s.weightage.min+'–'+s.weightage.max+(s.weightage.group==='mathematics'?' combined':''):'—'}</td></tr>)}</tbody></table></div></>:<div className="exam-table-wrap"><table><thead><tr><th>Subject</th><th>Section</th><th>Prelims questions</th><th>Prelims marks</th></tr></thead><tbody>{exam.subjects.map(s=><tr key={s.id}><th>{s.name}</th><td>{label(s.section)}</td><td>{s.prelimsQuestions??'—'}</td><td>{s.prelimsMarks??'—'}</td></tr>)}</tbody></table></div>}</details>
  </section>
  <StudyPlan key={goal.id+JSON.stringify(progress.settings)} exam={exam} plan={plan} goal={goal} saving={saving} save={save}/>
  <CutoffChart key={exam.id} exam={exam}/>
  <section className="panel exam-section"><div className="between wrap"><h2>Study resources</h2><button className="link" onClick={pyqs}>PYQs {exam.resources.filter(x=>x.year).length? '· '+exam.resources.filter(x=>x.year).length+' years':''}</button></div>
  {exam.resources.filter(r=>!r.year).map(r=><ResourceLink key={r.id} r={r}/>)}
  {Object.entries(exam.studyResources).map(([id,values])=><details key={id}><summary>{exam.subjects.find(s=>s.id===id)?.name??id}</summary><ul>{values.map(v=><li key={v}>{v}</li>)}</ul></details>)}</section>
- <section className="panel exam-section"><h2>Historical topic analysis</h2><p className="muted">Reported historical question breakdowns, not future exam predictions.</p>{exam.historicalAnalysis.map(a=><details key={a.year+a.phase+a.subject}><summary>{a.year} · {phaseLabel(a.phase)} · {exam.subjects.find(s=>s.id===a.subject)?.name??a.subject}</summary><div className="exam-table-wrap"><table><thead><tr><th>Topic</th><th>Questions</th></tr></thead><tbody>{Object.entries(a.questions).sort((a,b)=>b[1]-a[1]).map(([name,n])=><tr key={name}><th>{name}</th><td>{n}</td></tr>)}</tbody></table></div></details>)}</section>
- <section className="panel exam-section"><h2>Career and source notes</h2><ul>{exam.career.roleSummary.map(r=><li key={r}>{r}</li>)}</ul><p className="muted">{exam.career.salaryNote}</p><p className="muted">Dataset reviewed {fmt(exam.lastReviewed,{day:'numeric',month:'short',year:'numeric'})}. {exam.sourceNotes.join(' ')}</p><div className="exam-source-links">{Object.entries(exam.sources).map(([k,url])=><a key={k} className="link" href={url} target="_blank" rel="noopener noreferrer">{label(k)} <ExternalLink/></a>)}</div></section>
+ {!!exam.historicalAnalysis.length&&<section className="panel exam-section"><h2>Historical topic analysis</h2><p className="muted">Reported historical question breakdowns, not future exam predictions.</p>{exam.historicalAnalysis.map(a=><details key={a.year+a.phase+a.subject}><summary>{a.year} · {phaseLabel(a.phase)} · {exam.subjects.find(s=>s.id===a.subject)?.name??a.subject}</summary><div className="exam-table-wrap"><table><thead><tr><th>Topic</th><th>Questions</th></tr></thead><tbody>{Object.entries(a.questions).sort((a,b)=>b[1]-a[1]).map(([name,n])=><tr key={name}><th>{name}</th><td>{n}</td></tr>)}</tbody></table></div></details>)}</section>}
+ <section className="panel exam-section"><h2>Source notes</h2><ul>{exam.career.roleSummary.map(r=><li key={r}>{r}</li>)}</ul><p className="muted">{exam.career.salaryNote}</p><p className="muted">Dataset reviewed {fmt(exam.lastReviewed,{day:'numeric',month:'short',year:'numeric'})}. {exam.sourceNotes.join(' ')}</p><div className="exam-source-links">{Object.entries(exam.sources).map(([k,url])=><a key={k} className="link" href={url} target="_blank" rel="noopener noreferrer">{label(k)} <ExternalLink/></a>)}</div></section>
  </div>
 }

@@ -231,3 +231,30 @@ test('NABARD onboarding persists all topics and separate users never share compl
  assert.equal((await createPlan(create())).status,204)
  assert.equal(model.examProgress(db.get(owner).data).completed,1)
 })
+
+test('GATE CSE onboarding and revision/PYQ persistence are user-isolated and version checked',async()=>{
+ const secondOwner='9be650d4-6c02-46f0-9d25-3dd88cbba759',db=new Map()
+ const client={from(table){assert.equal(table,'plans');return {
+  async upsert(row){if(!db.has(row.owner))db.set(row.owner,{data:row.data,version:row.version});return {error:null}},
+  update(value){const filter={};const q={eq(k,v){filter[k]=v;return q},select(){return q},async maybeSingle(){const row=db.get(filter.owner);if(!row||row.version!==filter.version)return {data:null,error:null};db.set(filter.owner,value);return {data:{version:value.version},error:null}}};return q}
+ }}}
+ const create=()=>new Request(url+'/api/planner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goals:[model.newGoalDraft('gate-cse'),model.newGoalDraft('nabard')],owner:secondOwner})})
+ for(const id of [owner,secondOwner]){
+  session={client,user:{id}}
+  assert.equal((await createPlan(create())).status,204)
+  assert.equal(db.get(id).data.items.length,281)
+  assert.equal(model.examProgress(db.get(id).data).total,153)
+ }
+ const p=db.get(owner).data,goal=model.selectedGoal(p),topic=p.items[0]
+ const item={...topic,done:'2026-12-30',notes:'Personal note',topicDetails:{...topic.topicDetails,lecture:true}}
+ const updated={...p,items:[...p.items.map(i=>i.id===topic.id?item:i),{...model.blank('PYQ',goal.id,'2026-12-30','pyq-test'),title:'My practice',group:topic.group,relatedTopicId:topic.id,pyq:{year:2025,paper:'CS1',correct:4,incorrect:1,skipped:2,bookmarks:'Q3',mistakeNotes:'Misread'}},...([1,3,7,15,30].map(n=>({...model.blank('Revision',goal.id,model.shift(item.done,n),'review-'+n),title:item.title,group:item.group,revisionOf:item.id})))]}
+ session={client,user:{id:owner}}
+ assert.equal((await PUT(put(1,updated))).status,204)
+ assert.equal(model.examProgress(db.get(owner).data).completed,1)
+ assert.equal(db.get(owner).data.items.filter(i=>i.revisionOf===topic.id).length,5)
+ assert.equal(db.get(owner).data.items.find(i=>i.id==='pyq-test').pyq.correct,4)
+ assert.equal(model.examProgress(db.get(secondOwner).data).completed,0)
+ assert.equal((await PUT(put(1,p))).status,409)
+ assert.equal((await createPlan(create())).status,204)
+ assert.equal(model.examProgress(db.get(owner).data).completed,1)
+})

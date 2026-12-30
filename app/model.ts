@@ -6,12 +6,25 @@ export const kinds=["Topic","Revision","Mock test","Session","Goal","Note","PYQ"
 export type Kind=typeof kinds[number]
 const day=z.string().regex(/^(\d{4}-\d\d-\d\d)?$/)
 export const mistakeTags=["Concept","Calculation","Time pressure","Other"] as const
-const mistake=z.object({subject:z.string().trim().min(1).max(85),tag:z.enum(mistakeTags),count:z.number().int().min(1).max(999)})
+const topicDetails=z.object({priority:z.enum(['High','Medium','Normal']),difficulty:z.enum(['Easy','Moderate','Difficult']),lecture:z.boolean(),notesReady:z.boolean(),pyqReady:z.boolean(),resource:z.string().max(1000).refine(v=>!v||/^https?:\/\//i.test(v),'Use an HTTP(S) link')})
+export const pyqStatsSchema=z.object({year:z.number().int().min(1984).max(2200),paper:z.string().trim().max(40),correct:z.number().int().min(0).max(10000),incorrect:z.number().int().min(0).max(10000),skipped:z.number().int().min(0).max(10000),bookmarks:z.string().max(2000),mistakeNotes:z.string().max(5000)})
+export const mockSections=['aptitude','mathematics','core'] as const
+export const mockTypes=['MCQ','MSQ','NAT'] as const
+export const mockRowSchema=z.object({section:z.enum(mockSections),type:z.enum(mockTypes),marks:z.union([z.literal(1),z.literal(2)]),correct:z.number().int().min(0).max(65),incorrect:z.number().int().min(0).max(65),skipped:z.number().int().min(0).max(65)})
+export type MockRow=z.infer<typeof mockRowSchema>
+export function mockSummary(rows:MockRow[]){
+ const counts=rows.reduce((a,r)=>({questions:a.questions+r.correct+r.incorrect+r.skipped,marks:a.marks+r.marks*(r.correct+r.incorrect+r.skipped),correct:a.correct+r.correct,incorrect:a.incorrect+r.incorrect,skipped:a.skipped+r.skipped,earnedThirds:a.earnedThirds+3*r.correct*r.marks-(r.type==='MCQ'?r.incorrect*r.marks:0)}),{questions:0,marks:0,correct:0,incorrect:0,skipped:0,earnedThirds:0})
+ const sections=Object.fromEntries(mockSections.map(section=>[section,rows.filter(r=>r.section===section).reduce((a,r)=>({marks:a.marks+r.marks*(r.correct+r.incorrect+r.skipped),questions:a.questions+r.correct+r.incorrect+r.skipped}),{marks:0,questions:0})]))
+ return {...counts,sections,score:Math.round(counts.earnedThirds/3*100)/100,valid:counts.questions===65&&counts.marks===100&&sections.aptitude.questions===10&&sections.aptitude.marks===15&&sections.mathematics.marks===13&&sections.core.marks===72&&new Set(rows.map(r=>[r.section,r.type,r.marks].join('|'))).size===rows.length}
+}
+export const defaultMockRows=():MockRow[]=>mockSections.flatMap(section=>mockTypes.flatMap(type=>([1,2] as const).map(marks=>({section,type,marks,correct:0,incorrect:0,skipped:0}))))
+const mistake=z.object({topicId:z.string().max(100).optional(),subject:z.string().trim().min(1).max(85),tag:z.enum(mistakeTags),count:z.number().int().min(1).max(999)})
 export type Mistake=z.infer<typeof mistake>
 export const entry=z.object({
  mistakes:z.array(mistake).max(100).optional(),
  syllabusTopicId:z.string().max(100).optional(),
- id:z.string().max(80),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(1000000),
+ topicDetails:topicDetails.optional(),pyq:pyqStatsSchema.optional(),mockRows:z.array(mockRowSchema).max(18).refine(r=>new Set(r.map(v=>[v.section,v.type,v.marks].join('|'))).size===r.length).optional(),revisionOf:z.string().max(100).optional(),relatedTopicId:z.string().max(100).optional(),
+ id:z.string().max(100),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(1000000),
  group:z.string().max(85),date:day,time:z.string().max(5),deadline:day,priority:z.enum(["Normal","High","Low"]),
  minutes:z.number().int().min(0).max(1440),notes:z.string().max(5000),done:day,score:z.string().max(32),actual:z.number().int().min(0).max(1440)
 })
@@ -42,13 +55,17 @@ export type GoalKind=typeof goalKinds[number]
 const subjectName=z.string().trim().min(1).max(85)
 const uniqueSubjects=z.array(subjectName).max(1000).refine(v=>new Set(v.map(x=>x.toLowerCase())).size===v.length,'Subject names must be unique')
 const hoursSchema=z.number().finite().min(0).max(10000)
-export const examSettingsSchema=z.object({phaseDates:z.record(z.string().max(60),targetDateSchema),subjectHours:z.record(z.string().max(85),hoursSchema),revisionHours:hoursSchema})
+export const examSettingsSchema=z.object({phaseDates:z.record(z.string().max(60),targetDateSchema),subjectHours:z.record(z.string().max(85),hoursSchema),revisionHours:hoursSchema,year:z.number().int().min(2027).max(2200).optional()})
 export const goalDraftSchema=z.object({kind:z.enum(goalKinds),name:z.string().trim().min(1).max(60),targetDate:targetDateSchema,dailyHours:z.number().min(.5).max(24),subjects:uniqueSubjects,examSettings:examSettingsSchema.optional()})
 export type GoalDraft=z.infer<typeof goalDraftSchema>
 export const preparationGoalSchema=goalDraftSchema.extend({id:z.number().int().min(0).max(1000000),archived:z.boolean().default(false)})
 export type PreparationGoal=z.infer<typeof preparationGoalSchema>
 export const universalOnboardingSchema=z.object({goals:z.array(goalDraftSchema).min(1).max(20)})
 export const planner=z.object({primaryGoal:primaryGoalSchema.optional(),examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry),goals:z.array(preparationGoalSchema).min(1).max(100).optional(),activeGoalId:z.number().int().min(0).max(1000000).optional()}).superRefine((p,ctx)=>{
+ for(const i of p.items){
+ if(i.mockRows&&i.done){const result=mockSummary(i.mockRows);if(i.kind!=='Mock test'||!result.valid||i.score!==result.score+'/100')ctx.addIssue({code:z.ZodIssueCode.custom,message:'Invalid structured mock result'})}
+ if(i.pyq&&i.kind!=='PYQ')ctx.addIssue({code:z.ZodIssueCode.custom,message:'Invalid PYQ record'})
+ }
  if(!p.goals)return
  const ids=new Set(p.goals.map(g=>g.id))
  if(ids.size!==p.goals.length||!p.goals.some(g=>g.id===p.activeGoalId&&!g.archived)||p.items.some(i=>!ids.has(i.track))||p.habits?.some(h=>h.track!==undefined&&!ids.has(h.track)))ctx.addIssue({code:z.ZodIssueCode.custom,message:'Invalid preparation goal references'})
@@ -170,16 +187,16 @@ export const goalTemplates:Record<GoalKind,string[]>={
  placements:['DSA & Coding','Aptitude','Technical interviews','Communication skills','HR interviews'],
  coding:groups[1],university:[],custom:[],...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.subjects.map(s=>s.name)])) as Record<CatalogKind,string[]>
 }
-export const goalColor=(g:PreparationGoal)=>g.kind==='gate'?0:g.kind==='coding'?1:g.kind==='placements'?2:3
+export const goalColor=(g:PreparationGoal)=>(g.kind==='gate'||g.kind==='gate-cse')?0:g.kind==='coding'?1:g.kind==='placements'?2:3
 export const newGoalDraft=(kind:GoalKind='gate'):GoalDraft=>{
  const exam=examFor(kind)
- return {kind,name:kind==='custom'?'':goalNames[kind],targetDate:exam?examDefaultDate(exam):'',dailyHours:4,subjects:[...goalTemplates[kind]],...(exam?{examSettings:defaultExamSettings(exam)}:{})}
+ return {kind,name:kind==='custom'?'':exam?.tools?.yearSelection?exam.name+' '+examDefaultDate(exam).slice(0,4):goalNames[kind],targetDate:exam?examDefaultDate(exam):'',dailyHours:4,subjects:[...goalTemplates[kind]],...(exam?{examSettings:defaultExamSettings(exam)}:{})}
 }
 export function settingsFor(g:GoalDraft):ExamSettings|undefined{
  const exam=examFor(g.kind)
  if(!exam)return undefined
  const defaults=defaultExamSettings(exam),first=firstPhase(exam)
- return {phaseDates:{...defaults.phaseDates,...g.examSettings?.phaseDates,...(first&&g.targetDate?{[first]:g.targetDate}:{})},subjectHours:{...defaults.subjectHours,...g.examSettings?.subjectHours},revisionHours:g.examSettings?.revisionHours??defaults.revisionHours}
+ return {phaseDates:{...defaults.phaseDates,...g.examSettings?.phaseDates,...(first&&g.targetDate?{[first]:g.targetDate}:{})},subjectHours:{...defaults.subjectHours,...g.examSettings?.subjectHours},revisionHours:g.examSettings?.revisionHours??defaults.revisionHours,...(exam.tools?.yearSelection?{year:g.examSettings?.year??Number(g.targetDate.slice(0,4))}: {})}
 }
 export function withExamDefaults(g:PreparationGoal):PreparationGoal{
  const settings=settingsFor(g)
@@ -194,7 +211,7 @@ export function missingExamTopics(g:PreparationGoal,items:Item[]):Item[]{
  return exam.subjects.filter(s=>g.subjects.some(name=>name.toLowerCase()===s.name.toLowerCase())).flatMap(s=>s.topics.flatMap(t=>{
  const key=exam.id+':'+t.id
  if(ids.has(key)||names.has(s.name.toLowerCase()+'|'+t.title.toLowerCase()))return []
- return [{...blank('Topic',g.id,'','exam-'+g.id+'-'+key),title:t.title,group:s.name,syllabusTopicId:key,minutes:0}]
+ return [{...blank('Topic',g.id,'','exam-'+g.id+'-'+key),title:t.title,group:s.name,syllabusTopicId:key,minutes:0,priority:t.priority==='High'?'High':'Normal',...(exam.tools?.topicDetails?{topicDetails:{priority:t.priority??'Normal',difficulty:t.difficulty??'Moderate',lecture:false,notesReady:false,pyqReady:false,resource:t.resourceUrl??''}}:{})}]
  }))
 }
 export function importExamTopics(plan:UniversalPlan,id=plan.activeGoalId):UniversalPlan{
@@ -289,4 +306,22 @@ export function subjectStats(plan:UniversalPlan,goal=selectedGoal(plan)){
   const list=topics.filter(i=>i.group.toLowerCase()===name.toLowerCase())
   return {name,index,total:list.length,done:list.filter(i=>!!i.done).length}
  })
+}
+
+export function upgradeGateGoal(plan:UniversalPlan,id:number):UniversalPlan{
+ const old=plan.goals.find(g=>g.id===id)
+ if(!old||old.kind!=='gate')return plan
+ const exam=examFor('gate-cse')!, aliases:Record<string,string>={'DBMS':'Database Management Systems','Computer Architecture':'Computer Organization and Architecture','Programming & Data Structures':'Programming and Data Structures'}
+ const normalized=plan.items.map(i=>i.track===id&&aliases[i.group]?{...i,group:aliases[i.group]}:i)
+ const year=Math.max(2027,Number(old.targetDate.slice(0,4)))
+ const g=withExamDefaults({...old,kind:'gate-cse',name:(old.name==='GATE'||old.name===goalNames.gate)?'GATE CSE '+year:old.name,subjects:unique([...exam.subjects.map(s=>s.name),...old.subjects.map(s=>aliases[s]??s)]),examSettings:{...defaultExamSettings(exam),year}})
+ const matched=new Set<string>()
+ const items=normalized.map(i=>{
+  if(i.track!==id||i.kind!=='Topic'||i.syllabusTopicId)return i
+  const match:Record<string,string>={'Normalization & normal forms':'Normalization and decomposition','Process synchronization':'Critical sections and synchronization','Pipelining hazards':'Structural, data and control hazards','Cache mapping':'Cache organization and mapping','Subnetting':'IPv4 addressing and CIDR subnetting','Deadlocks':'Deadlock conditions, prevention and detection','Binary tree traversals':'Trees and tree traversals','C pointers':'Pointers and memory in C','Stacks and queues':'Stacks and expression evaluation','K-maps':'Karnaugh-map simplification','Lexical analysis':'Lexical analysis and token recognition','Minimum spanning trees':'Minimum spanning tree algorithms (Prim and Kruskal)','Pushdown automata':'Pushdown automata'}
+  const t=exam.subjects.find(s=>s.name===i.group)?.topics.find(t=>t.title.toLowerCase()===(match[i.title]??i.title).toLowerCase())
+  if(!t||matched.has(t.id))return i;matched.add(t.id)
+  return {...i,syllabusTopicId:exam.id+':'+t.id,topicDetails:{priority:t.priority??'Normal',difficulty:t.difficulty??'Moderate',lecture:false,notesReady:false,pyqReady:false,resource:t.resourceUrl??''}}
+ })
+ return {...plan,goals:plan.goals.map(v=>v.id===id?g:v),items:[...items,...missingExamTopics(g,items)]}
 }

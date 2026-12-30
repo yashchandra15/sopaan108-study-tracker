@@ -1,0 +1,1105 @@
+{
+  "schemaVersion": 1,
+  "id": "nabard-grade-a-rdbs-general",
+  "name": "NABARD Grade A",
+  "organization": "National Bank for Agriculture and Rural Development",
+  "post": "Assistant Manager",
+  "stream": "RDBS General",
+  "lastReviewed": "2026-12-30",
+  "sourceNotes": [
+    "Syllabus, exam patterns, historical cutoffs, study plan and historical topic analysis summarized from the 102-page shared guidebook, mainly for RDBS General.",
+    "The guidebook predates detailed 2026-27 dates; those dates are reported by secondary recruitment sources and should be confirmed against the official notification before publication.",
+    "PYQ files were indexed by filename and year; questions were not individually extracted. Link to shared folder rather than republishing third-party PDFs without permission.",
+    "Study topics are a practical tracker breakdown, not an exhaustive official syllabus. IT specialist and other streams need separate curricula."
+  ],
+  "sources": {
+    "sharedFolder": "https://drive.google.com/drive/folders/1iT0sqvIVQjllq6jrNNvGuY1LBgMECi7a",
+    "guidebookFolder": "https://drive.google.com/drive/folders/1vRgRjeWcaXHn0XBSQsy5am-DFWuwd3IJ",
+    "pyqFolder": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+    "officialWebsite": "https://www.nabard.org/",
+    "dateReport": "https://www.jagranjosh.com/articles/nabard-grade-a-apply-online-202627-direct-registration-link-last-date-exam-dates-step-by-step-guide-1800021068-1",
+    "historicalOfficialNotification": "https://www.nabard.org/auth/writereaddata/CareerNotices/0512255230Final%20Advertisement%20Grade%20A%20%28RDBS%2C%20Legal%2C%20P%26SS%29%202025%20%281%29.pdf",
+    "historicalOfficialITSyllabus": "https://www.nabard.org/auth/writereaddata/CareerNotices/2207224632computer-information-technology.pdf"
+  },
+  "cycle": {
+    "label": "2026–27",
+    "notificationShort": "2026-12-20",
+    "applicationOpen": "2026-12-23",
+    "applicationClose": "2027-01-11",
+    "prelims": "2027-02-01",
+    "mains": "2027-03-14",
+    "psychometric": null,
+    "interview": null,
+    "status": "reported_pending_official_verification",
+    "vacancies": {
+      "total": 158,
+      "RDBS": 150,
+      "Rajbhasha": 4,
+      "ProtocolAndSecurity": 4
+    }
+  },
+  "eligibility": {
+    "note": "General stream; verify current notification for cutoff date, relaxations and Specialist eligibility.",
+    "nationality": "Indian citizen",
+    "ageMin": 21,
+    "ageMaxUnreserved": 30,
+    "bachelorsMinPercent": 60,
+    "bachelorsMinPercentSCSTPwBD": 55,
+    "postgraduateMinPercent": 55,
+    "postgraduateMinPercentSCSTPwBD": 50,
+    "alternativeQualifications": [
+      "CA",
+      "CS",
+      "ICWA",
+      "Recognized PhD"
+    ],
+    "attemptLimit": null
+  },
+  "phases": {
+    "prelims": {
+      "questions": 200,
+      "marks": 200,
+      "minutes": 120,
+      "negativeMarksPerWrongOneMarkQuestion": 0.25,
+      "meritMarks": 100,
+      "meritSubjectIds": [
+        "ga",
+        "esi",
+        "ard"
+      ],
+      "sectionalCutoffs": true,
+      "countsTowardFinal": false
+    },
+    "mains": {
+      "marks": 200,
+      "countsTowardFinal": true,
+      "papers": [
+        {
+          "id": "english-descriptive",
+          "marks": 100,
+          "minutes": 90,
+          "questionType": "descriptive",
+          "questions": 3
+        },
+        {
+          "id": "esi-ard",
+          "marks": 100,
+          "minutes": 120,
+          "objective": {
+            "marks": 50,
+            "minutes": 30,
+            "questions": 30,
+            "negativeFraction": 0.25
+          },
+          "descriptive": {
+            "marks": 50,
+            "minutes": 90,
+            "questionsOffered": 6,
+            "questionsToAttempt": 4
+          }
+        }
+      ]
+    },
+    "psychometric": {
+      "marks": null,
+      "required": true
+    },
+    "interview": {
+      "marks": 50,
+      "countsTowardFinal": true
+    },
+    "finalMeritMarks": 250
+  },
+  "subjects": [
+    {
+      "id": "reasoning",
+      "name": "Reasoning Ability",
+      "prelimsMarks": 20,
+      "prelimsQuestions": 20,
+      "studyHours": 20,
+      "section": "qualifying",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "reasoning-01",
+          "title": "Letter and number sequences"
+        },
+        {
+          "id": "reasoning-02",
+          "title": "Coding and decoding"
+        },
+        {
+          "id": "reasoning-03",
+          "title": "Syllogisms"
+        },
+        {
+          "id": "reasoning-04",
+          "title": "Directions and distances"
+        },
+        {
+          "id": "reasoning-05",
+          "title": "Inequalities"
+        },
+        {
+          "id": "reasoning-06",
+          "title": "Order and ranking"
+        },
+        {
+          "id": "reasoning-07",
+          "title": "Family relationships"
+        },
+        {
+          "id": "reasoning-08",
+          "title": "Logic puzzles"
+        },
+        {
+          "id": "reasoning-09",
+          "title": "Seating arrangement"
+        },
+        {
+          "id": "reasoning-10",
+          "title": "Input/output patterns"
+        },
+        {
+          "id": "reasoning-11",
+          "title": "Critical reasoning"
+        },
+        {
+          "id": "reasoning-12",
+          "title": "Data sufficiency"
+        },
+        {
+          "id": "reasoning-13",
+          "title": "Statement-based reasoning"
+        }
+      ]
+    },
+    {
+      "id": "quant",
+      "name": "Quantitative Aptitude",
+      "prelimsMarks": 20,
+      "prelimsQuestions": 20,
+      "studyHours": 20,
+      "section": "qualifying",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "quant-01",
+          "title": "Ratios and proportions"
+        },
+        {
+          "id": "quant-02",
+          "title": "Percentages"
+        },
+        {
+          "id": "quant-03",
+          "title": "Profit and loss"
+        },
+        {
+          "id": "quant-04",
+          "title": "Simple and compound interest"
+        },
+        {
+          "id": "quant-05",
+          "title": "Averages and ages"
+        },
+        {
+          "id": "quant-06",
+          "title": "Work and time"
+        },
+        {
+          "id": "quant-07",
+          "title": "Pipes and tanks"
+        },
+        {
+          "id": "quant-08",
+          "title": "Speed, time and distance"
+        },
+        {
+          "id": "quant-09",
+          "title": "Mixtures and alligation"
+        },
+        {
+          "id": "quant-10",
+          "title": "Quadratic equations"
+        },
+        {
+          "id": "quant-11",
+          "title": "Mathematical inequalities"
+        },
+        {
+          "id": "quant-12",
+          "title": "Number patterns"
+        },
+        {
+          "id": "quant-13",
+          "title": "Data interpretation"
+        },
+        {
+          "id": "quant-14",
+          "title": "Simplification and estimation"
+        },
+        {
+          "id": "quant-15",
+          "title": "Quantity comparison"
+        }
+      ]
+    },
+    {
+      "id": "english",
+      "name": "English Language",
+      "prelimsMarks": 30,
+      "prelimsQuestions": 30,
+      "studyHours": 20,
+      "section": "qualifying",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "english-01",
+          "title": "Reading comprehension"
+        },
+        {
+          "id": "english-02",
+          "title": "Sentence ordering"
+        },
+        {
+          "id": "english-03",
+          "title": "Cloze passages"
+        },
+        {
+          "id": "english-04",
+          "title": "Paragraph jumbles"
+        },
+        {
+          "id": "english-05",
+          "title": "Fill in the blanks"
+        },
+        {
+          "id": "english-06",
+          "title": "Grammar and error correction"
+        },
+        {
+          "id": "english-07",
+          "title": "Vocabulary, synonyms and antonyms"
+        },
+        {
+          "id": "english-08",
+          "title": "One-word substitutions, idioms and phrasal verbs"
+        }
+      ]
+    },
+    {
+      "id": "computer",
+      "name": "Computer Knowledge",
+      "prelimsMarks": 20,
+      "prelimsQuestions": 20,
+      "studyHours": 10,
+      "section": "qualifying",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "computer-01",
+          "title": "Computer fundamentals and generations"
+        },
+        {
+          "id": "computer-02",
+          "title": "Hardware, memory and storage"
+        },
+        {
+          "id": "computer-03",
+          "title": "Software and operating systems"
+        },
+        {
+          "id": "computer-04",
+          "title": "Office productivity applications"
+        },
+        {
+          "id": "computer-05",
+          "title": "Databases"
+        },
+        {
+          "id": "computer-06",
+          "title": "Internet and computer networking"
+        },
+        {
+          "id": "computer-07",
+          "title": "Information security"
+        },
+        {
+          "id": "computer-08",
+          "title": "Keyboard shortcuts and common abbreviations"
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "name": "Decision Making",
+      "prelimsMarks": 10,
+      "prelimsQuestions": 10,
+      "studyHours": 10,
+      "section": "qualifying",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "decision-01",
+          "title": "Decision-making fundamentals and stages"
+        },
+        {
+          "id": "decision-02",
+          "title": "Types of decisions"
+        },
+        {
+          "id": "decision-03",
+          "title": "Decision models"
+        },
+        {
+          "id": "decision-04",
+          "title": "Approaches and styles"
+        },
+        {
+          "id": "decision-05",
+          "title": "Influencing factors and cognitive biases"
+        },
+        {
+          "id": "decision-06",
+          "title": "Problem classification and case scenarios"
+        }
+      ]
+    },
+    {
+      "id": "ga",
+      "name": "General Awareness",
+      "prelimsMarks": 20,
+      "prelimsQuestions": 20,
+      "studyHours": 25,
+      "section": "merit",
+      "phases": [
+        "prelims"
+      ],
+      "topics": [
+        {
+          "id": "ga-01",
+          "title": "National affairs and agreements"
+        },
+        {
+          "id": "ga-02",
+          "title": "International affairs and summits"
+        },
+        {
+          "id": "ga-03",
+          "title": "Defence news"
+        },
+        {
+          "id": "ga-04",
+          "title": "Important days and themes"
+        },
+        {
+          "id": "ga-05",
+          "title": "Appointments, obituaries and personalities"
+        },
+        {
+          "id": "ga-06",
+          "title": "Sports and tournaments"
+        },
+        {
+          "id": "ga-07",
+          "title": "Science, technology and space"
+        },
+        {
+          "id": "ga-08",
+          "title": "Awards"
+        },
+        {
+          "id": "ga-09",
+          "title": "Environment"
+        },
+        {
+          "id": "ga-10",
+          "title": "Banking, financial and economic news"
+        },
+        {
+          "id": "ga-11",
+          "title": "Government schemes"
+        },
+        {
+          "id": "ga-12",
+          "title": "Books and authors"
+        },
+        {
+          "id": "ga-13",
+          "title": "Static geography, institutions, currencies and national parks"
+        },
+        {
+          "id": "ga-14",
+          "title": "Current affairs: rolling six-month review"
+        }
+      ]
+    },
+    {
+      "id": "esi",
+      "name": "Economic and Social Issues (ESI)",
+      "prelimsMarks": 40,
+      "prelimsQuestions": 40,
+      "studyHours": 60,
+      "section": "merit",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "topics": [
+        {
+          "id": "esi-01",
+          "title": "Indian economy: structure, institutions and development"
+        },
+        {
+          "id": "esi-02",
+          "title": "Liberalisation, privatisation and economic reforms"
+        },
+        {
+          "id": "esi-03",
+          "title": "Economic growth and national income"
+        },
+        {
+          "id": "esi-04",
+          "title": "Inflation and price stability"
+        },
+        {
+          "id": "esi-05",
+          "title": "Monetary and fiscal policy"
+        },
+        {
+          "id": "esi-06",
+          "title": "Poverty indicators and poverty reduction"
+        },
+        {
+          "id": "esi-07",
+          "title": "Employment and labour markets"
+        },
+        {
+          "id": "esi-08",
+          "title": "Population, demographic trends and policy"
+        },
+        {
+          "id": "esi-09",
+          "title": "Agricultural economy and food security"
+        },
+        {
+          "id": "esi-10",
+          "title": "Agricultural credit and rural finance"
+        },
+        {
+          "id": "esi-11",
+          "title": "Industry, labour policy and regional disparities"
+        },
+        {
+          "id": "esi-12",
+          "title": "Public enterprises"
+        },
+        {
+          "id": "esi-13",
+          "title": "Banking sector and financial institutions"
+        },
+        {
+          "id": "esi-14",
+          "title": "Financial inclusion"
+        },
+        {
+          "id": "esi-15",
+          "title": "Globalisation and balance of payments"
+        },
+        {
+          "id": "esi-16",
+          "title": "IMF, World Bank, WTO and international cooperation"
+        },
+        {
+          "id": "esi-17",
+          "title": "Social structure, migration and urbanisation"
+        },
+        {
+          "id": "esi-18",
+          "title": "Gender, family and social infrastructure"
+        },
+        {
+          "id": "esi-19",
+          "title": "Education and literacy"
+        },
+        {
+          "id": "esi-20",
+          "title": "Health and environment"
+        },
+        {
+          "id": "esi-21",
+          "title": "Social justice, SC/ST/OBC welfare"
+        },
+        {
+          "id": "esi-22",
+          "title": "Human development and social movements"
+        },
+        {
+          "id": "esi-23",
+          "title": "Government welfare programmes"
+        },
+        {
+          "id": "esi-24",
+          "title": "Union Budget and Economic Survey"
+        },
+        {
+          "id": "esi-25",
+          "title": "Economic and social current affairs"
+        },
+        {
+          "id": "esi-26",
+          "title": "Reports and economic indicators"
+        }
+      ]
+    },
+    {
+      "id": "ard",
+      "name": "Agriculture and Rural Development (ARD)",
+      "prelimsMarks": 40,
+      "prelimsQuestions": 40,
+      "studyHours": 70,
+      "section": "merit",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "topics": [
+        {
+          "id": "ard-01",
+          "title": "Agronomy and field crop classification"
+        },
+        {
+          "id": "ard-02",
+          "title": "Agro-climatic regions and crop production"
+        },
+        {
+          "id": "ard-03",
+          "title": "Farming and cropping systems"
+        },
+        {
+          "id": "ard-04",
+          "title": "Dryland farming"
+        },
+        {
+          "id": "ard-05",
+          "title": "Seeds, processing and sowing"
+        },
+        {
+          "id": "ard-06",
+          "title": "Agrometeorology and crop advisories"
+        },
+        {
+          "id": "ard-07",
+          "title": "Precision agriculture, organic farming and crop intensification"
+        },
+        {
+          "id": "ard-08",
+          "title": "Soil types, nutrients and fertility"
+        },
+        {
+          "id": "ard-09",
+          "title": "Fertiliser, soil erosion and soil conservation"
+        },
+        {
+          "id": "ard-10",
+          "title": "Watersheds and water conservation"
+        },
+        {
+          "id": "ard-11",
+          "title": "Irrigation sources, pumps and crop water demand"
+        },
+        {
+          "id": "ard-12",
+          "title": "Micro-irrigation and command areas"
+        },
+        {
+          "id": "ard-13",
+          "title": "Farm machinery, power and renewable energy"
+        },
+        {
+          "id": "ard-14",
+          "title": "Water harvesting and farm ponds"
+        },
+        {
+          "id": "ard-15",
+          "title": "Agro-processing and crop storage"
+        },
+        {
+          "id": "ard-16",
+          "title": "Horticulture and plantation crops"
+        },
+        {
+          "id": "ard-17",
+          "title": "Post-harvest management and supply chains"
+        },
+        {
+          "id": "ard-18",
+          "title": "Livestock breeds, feeding and fodder"
+        },
+        {
+          "id": "ard-19",
+          "title": "Dairy, poultry and mixed farming"
+        },
+        {
+          "id": "ard-20",
+          "title": "Fisheries and aquaculture"
+        },
+        {
+          "id": "ard-21",
+          "title": "Forestry, agroforestry and forest policy"
+        },
+        {
+          "id": "ard-22",
+          "title": "Agricultural extension and Krishi Vigyan Kendras"
+        },
+        {
+          "id": "ard-23",
+          "title": "Ecology, natural resources and sustainability"
+        },
+        {
+          "id": "ard-24",
+          "title": "Climate change, greenhouse gases and climate policy"
+        },
+        {
+          "id": "ard-25",
+          "title": "Agricultural economics, finance and marketing"
+        },
+        {
+          "id": "ard-26",
+          "title": "Farm management and agriculture viability"
+        },
+        {
+          "id": "ard-27",
+          "title": "Indian rural economy and rural demographics"
+        },
+        {
+          "id": "ard-28",
+          "title": "Rural occupations, livelihoods and labour"
+        },
+        {
+          "id": "ard-29",
+          "title": "Panchayati Raj and local governance"
+        },
+        {
+          "id": "ard-30",
+          "title": "MGNREGA, NRLM and rural development initiatives"
+        },
+        {
+          "id": "ard-31",
+          "title": "Rural water, sanitation and housing programmes"
+        },
+        {
+          "id": "ard-32",
+          "title": "Agricultural and rural development schemes"
+        },
+        {
+          "id": "ard-33",
+          "title": "ARD current affairs and NABARD reports"
+        }
+      ]
+    },
+    {
+      "id": "descriptive-english",
+      "name": "Descriptive English",
+      "prelimsMarks": null,
+      "prelimsQuestions": null,
+      "studyHours": 25,
+      "section": "mains_only",
+      "phases": [
+        "mains"
+      ],
+      "topics": [
+        {
+          "id": "descriptive-english-01",
+          "title": "Essay writing"
+        },
+        {
+          "id": "descriptive-english-02",
+          "title": "Précis and summary writing"
+        },
+        {
+          "id": "descriptive-english-03",
+          "title": "Reading comprehension"
+        },
+        {
+          "id": "descriptive-english-04",
+          "title": "Formal letters and office correspondence"
+        },
+        {
+          "id": "descriptive-english-05",
+          "title": "Timed typing practice"
+        }
+      ]
+    }
+  ],
+  "studyPlan": {
+    "totalHours": 300,
+    "subjectHours": 260,
+    "revisionAndMocksHours": 40,
+    "revisionIntervalsDays": [
+      0,
+      7,
+      30
+    ],
+    "suggestedFullMocks": 5,
+    "fullMockStartCompletionPct": 75,
+    "note": "Suggested plan from guidebook; students may customize targets."
+  },
+  "cutoffHistory": {
+    "maxMarks": {
+      "prelims": 100,
+      "mains": 200,
+      "final": 250
+    },
+    "records": [
+      {
+        "year": 2021,
+        "stream": "RDBS General",
+        "prelims": {
+          "UR": 53.5,
+          "EWS": 32.75,
+          "OBC": 45.75,
+          "SC": 44,
+          "ST": 41.5
+        },
+        "mains": {
+          "UR": 118.42,
+          "EWS": 115.5,
+          "OBC": 114.08,
+          "SC": 109.67,
+          "ST": 109.83
+        },
+        "final": {
+          "UR": 164.33,
+          "EWS": 159.75,
+          "OBC": 160.17,
+          "SC": 152.92,
+          "ST": 157.83
+        },
+        "status": "guidebook_reported_verify_official"
+      },
+      {
+        "year": 2022,
+        "stream": "RDBS General",
+        "prelims": {
+          "UR": 41.75,
+          "EWS": 29.25,
+          "OBC": 37.75,
+          "SC": 33.25,
+          "ST": 30.75
+        },
+        "mains": {
+          "UR": 130.5,
+          "EWS": 121.5,
+          "OBC": 124.5,
+          "SC": 120,
+          "ST": 119.25
+        },
+        "final": {
+          "UR": 171.5,
+          "EWS": 165.75,
+          "OBC": 167.5,
+          "SC": 160,
+          "ST": 156
+        },
+        "status": "guidebook_reported_verify_official"
+      },
+      {
+        "year": 2023,
+        "stream": "RDBS General",
+        "prelims": {
+          "UR": 46,
+          "EWS": 33.5,
+          "OBC": 42.5,
+          "SC": 37.5,
+          "ST": 30.25
+        },
+        "mains": {
+          "UR": 128.5,
+          "EWS": 121,
+          "OBC": 125.5,
+          "SC": 120.75,
+          "ST": 111.5
+        },
+        "final": {
+          "UR": 172.75,
+          "EWS": 168.5,
+          "OBC": 172.75,
+          "SC": 166,
+          "ST": 156.75
+        },
+        "status": "guidebook_reported_verify_official"
+      },
+      {
+        "year": 2024,
+        "stream": "RDBS General",
+        "prelims": {
+          "UR": 47,
+          "EWS": 38,
+          "OBC": 44.25,
+          "SC": 39.25,
+          "ST": 37.5
+        },
+        "mains": {
+          "UR": 126.75,
+          "EWS": 123,
+          "OBC": 123.5,
+          "SC": 121,
+          "ST": 120.25
+        },
+        "final": {
+          "UR": 168,
+          "EWS": 170.25,
+          "OBC": 169,
+          "SC": 170,
+          "ST": 169.25
+        },
+        "status": "guidebook_reported_verify_official"
+      },
+      {
+        "year": 2025,
+        "stream": "RDBS General",
+        "prelims": {
+          "UR": 54.5,
+          "EWS": 54.5,
+          "OBC": 49.5,
+          "SC": 44.5,
+          "ST": 42.75
+        },
+        "mains": {
+          "UR": 135.25,
+          "EWS": 129,
+          "OBC": 131,
+          "SC": 123.25,
+          "ST": 122
+        },
+        "final": {
+          "UR": 173.25,
+          "EWS": 171,
+          "OBC": 174,
+          "SC": 161.25,
+          "ST": 162.5
+        },
+        "status": "guidebook_reported_verify_official"
+      }
+    ],
+    "note": "Historical overall cutoffs, not forecasts; verify against official discipline/category cutoff PDFs."
+  },
+  "historicalAnalysis": [
+    {
+      "year": 2025,
+      "phase": "prelims",
+      "subject": "esi",
+      "questions": {
+        "Government schemes": 15,
+        "ESI current affairs": 9,
+        "Reports": 7,
+        "ESI static": 4,
+        "Finance": 2,
+        "Union Budget": 2,
+        "Agriculture static": 1
+      }
+    },
+    {
+      "year": 2025,
+      "phase": "prelims",
+      "subject": "ard",
+      "questions": {
+        "Agronomy": 1,
+        "Farming systems": 1,
+        "Cropping patterns": 1,
+        "Agrometeorology": 1,
+        "Seeds and sowing": 3,
+        "Soil and water conservation": 4,
+        "Irrigation": 2,
+        "Farm engineering": 1,
+        "Horticulture": 2,
+        "Livestock and poultry": 3,
+        "Forestry": 1,
+        "Extension": 1,
+        "Agriculture economics": 4,
+        "Ecology and climate": 3,
+        "Rural development": 1,
+        "ARD current affairs": 11
+      }
+    },
+    {
+      "year": 2025,
+      "phase": "mains-objective",
+      "subject": "esi",
+      "questions": {
+        "Government schemes": 14,
+        "Reports": 1,
+        "ESI current affairs": 2,
+        "Finance current affairs": 2,
+        "ESI static": 2
+      }
+    },
+    {
+      "year": 2025,
+      "phase": "mains-objective",
+      "subject": "ard",
+      "questions": {
+        "Agronomy": 4,
+        "Livestock and poultry": 1,
+        "Fisheries": 1,
+        "ARD current affairs": 3
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "guidebook",
+      "title": "NABARD Grade A Guidebook",
+      "type": "pdf-folder",
+      "pageCount": 102,
+      "url": "https://drive.google.com/drive/folders/1vRgRjeWcaXHn0XBSQsy5am-DFWuwd3IJ"
+    },
+    {
+      "id": "pyq-2021",
+      "title": "2021 Phase 1 + 2",
+      "year": 2021,
+      "type": "pyq-pdf",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "sizeMB": 78.2,
+      "folderUrl": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+      "fileUrl": null
+    },
+    {
+      "id": "pyq-2022",
+      "title": "2022 Phase 1 + 2",
+      "year": 2022,
+      "type": "pyq-pdf",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "sizeMB": 120.5,
+      "folderUrl": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+      "fileUrl": null
+    },
+    {
+      "id": "pyq-2023",
+      "title": "2023 Phase 1 + 2",
+      "year": 2023,
+      "type": "pyq-pdf",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "sizeMB": 159.7,
+      "folderUrl": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+      "fileUrl": null
+    },
+    {
+      "id": "pyq-2024",
+      "title": "2024 Phase 1 + 2",
+      "year": 2024,
+      "type": "pyq-pdf",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "sizeMB": 1.3,
+      "folderUrl": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+      "fileUrl": null
+    },
+    {
+      "id": "pyq-2025",
+      "title": "2025 Phase 1 + 2",
+      "year": 2025,
+      "type": "pyq-pdf",
+      "phases": [
+        "prelims",
+        "mains"
+      ],
+      "sizeMB": 1.1,
+      "folderUrl": "https://drive.google.com/drive/folders/113I248k0R85e0Y-6cuj1LKGuJoyXTNNb",
+      "fileUrl": null
+    }
+  ],
+  "studyResources": {
+    "quant": [
+      "R.S. Aggarwal: Quantitative Aptitude for Competitive Examinations"
+    ],
+    "reasoning": [
+      "R.S. Aggarwal: A Modern Approach to Verbal & Non-Verbal Reasoning"
+    ],
+    "english": [
+      "Wren & Martin: English Grammar and Composition"
+    ],
+    "computer": [
+      "Arihant: Computer Awareness"
+    ],
+    "decision": [
+      "T.N. Chhabra: Principles & Practice of Management"
+    ],
+    "esi": [
+      "Ramesh Singh: Indian Economy",
+      "Class 12 NCERT Macroeconomics",
+      "Ram Ahuja: Social Problems in India",
+      "PIB",
+      "Economic Survey and Union Budget"
+    ],
+    "ard": [
+      "Arun Katyayan: Fundamentals of Agriculture",
+      "R.K. Sharma: Agriculture at a Glance",
+      "ICAR fisheries handbook",
+      "NABARD annual report",
+      "Ministry of Agriculture releases"
+    ],
+    "ga": [
+      "PIB",
+      "Economic Times",
+      "Mint",
+      "Current affairs summaries"
+    ]
+  },
+  "career": {
+    "roleSummary": [
+      "Assess rural credit and grant proposals",
+      "Coordinate financial institutions and public bodies",
+      "Monitor and plan rural lending and development programmes"
+    ],
+    "salaryNote": "Pay and allowances change by recruitment cycle and posting. Use current official notification rather than guidebook historical estimates."
+  },
+  "trackerDefaults": {
+    "progressScope": "per-user-per-exam-per-topic",
+    "statusOptions": [
+      "not_started",
+      "in_progress",
+      "completed",
+      "revision_due"
+    ],
+    "habitSuggestions": [
+      "Study ESI/ARD",
+      "Review current affairs",
+      "Practice qualifying MCQs",
+      "Revise completed topics",
+      "Timed answer writing"
+    ],
+    "dashboardCards": [
+      "ESI",
+      "ARD",
+      "General Awareness",
+      "Qualifying subjects",
+      "Descriptive English",
+      "PYQs and mocks"
+    ],
+    "showUnrelatedExamCards": false
+  }
+}

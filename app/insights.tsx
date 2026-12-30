@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Bell, CalendarPlus, ChevronRight, Pencil, Plus, Trash2, Hourglass, TrendingUp, ListChecks, Check, RotateCcw} from 'lucide-react'
 import {fmt,mistakeTags,shift,type Item,type Mistake} from './model'
-import {intervals,suggested,results,scorePercent,calendar,reminders,diffDays} from './study'
+import {intervals,results,scorePercent,calendar,reminders,diffDays} from './study'
 
 export function FocusBar({title,date,today,events,open}:{title:string,date:string,today:string,events:ReturnType<typeof reminders>,open:(m:string)=>void}){
  const days=diffDays(date,today)
@@ -35,15 +35,15 @@ export function Alerts({events,today,show}:{events:ReturnType<typeof reminders>,
  </div>
 }
 
-export function Dates({base,setBase,dates,update}:{base:string,setBase:(d:string)=>void,dates:string[],update:(dates:string[])=>void}){
- const defaults=suggested(base)
+export function Dates({base,setBase,dates,update,revisionIntervals=intervals}:{base:string,setBase:(d:string)=>void,dates:string[],update:(dates:string[])=>void,revisionIntervals?:number[]}){
+ const defaults=revisionIntervals.map(n=>shift(base,n))
  return <div className="study-dates">
  <div className="between"><h3>Spaced revision</h3><button type="button" className="link" onClick={()=>update(defaults)}><RotateCcw/>Reset dates</button></div>
  <label>Study date<input type="date" value={base} onChange={e=>{if(e.target.value)setBase(e.target.value)}}/></label>
  <small>Change the study date to recalculate. Untick any review you want to skip.</small>
  {dates.map((d,k)=>{
   const change=(s:string)=>update(dates.map((v,j)=>k===j?s:v))
-  const n=d?diffDays(d,base):intervals[k]
+  const n=d?diffDays(d,base):revisionIntervals[k]
   return <div key={k}><label className="checklabel"><input type="checkbox" checked={!!d} onChange={()=>change(d?'':defaults[k])}/>{n===0?'Same day':'Day '+n}</label>
   <input type="date" min={base} disabled={!d} required={!!d} aria-label={'Review '+(k+1)+' date'} value={d||defaults[k]} onChange={e=>{if(e.target.value)change(e.target.value)}}/></div>
  })}

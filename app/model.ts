@@ -1,4 +1,5 @@
 import {z} from "zod"
+import {examFor,examKinds,examDefaultDate,defaultExamSettings,firstPhase,type ExamSettings,type CatalogKind} from "./exams"
 export const categories=["GATE","DSA & Coding","Placements","Other exams"]
 export const short=["GATE","DSA","Placement","Other exam"]
 export const kinds=["Topic","Revision","Mock test","Session","Goal","Note","PYQ"] as const
@@ -9,6 +10,7 @@ const mistake=z.object({subject:z.string().trim().min(1).max(85),tag:z.enum(mist
 export type Mistake=z.infer<typeof mistake>
 export const entry=z.object({
  mistakes:z.array(mistake).max(100).optional(),
+ syllabusTopicId:z.string().max(100).optional(),
  id:z.string().max(80),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(1000000),
  group:z.string().max(85),date:day,time:z.string().max(5),deadline:day,priority:z.enum(["Normal","High","Low"]),
  minutes:z.number().int().min(0).max(1440),notes:z.string().max(5000),done:day,score:z.string().max(32),actual:z.number().int().min(0).max(1440)
@@ -35,11 +37,13 @@ export const goalOf=(p:Plan):PrimaryGoal=>p.primaryGoal??{kind:'gate'}
 export const goalTrack=(g:PrimaryGoal)=>({gate:0,coding:1,placements:2,custom:3}[g.kind])
 export const goalTitle=(g:PrimaryGoal)=>g.kind==='custom'?g.name:categories[goalTrack(g)]
 export const targetOf=(p:Plan)=>p.examDate||legacyTargetDate
-export const goalKinds=['gate','upsc','ssc','banking','cat','jee','neet','placements','coding','university','custom'] as const
+export const goalKinds=['gate','upsc','ssc','banking','cat','jee','neet','placements','coding','university','custom',...examKinds] as const
 export type GoalKind=typeof goalKinds[number]
 const subjectName=z.string().trim().min(1).max(85)
 const uniqueSubjects=z.array(subjectName).max(1000).refine(v=>new Set(v.map(x=>x.toLowerCase())).size===v.length,'Subject names must be unique')
-export const goalDraftSchema=z.object({kind:z.enum(goalKinds),name:z.string().trim().min(1).max(60),targetDate:targetDateSchema,dailyHours:z.number().min(.5).max(24),subjects:uniqueSubjects})
+const hoursSchema=z.number().finite().min(0).max(10000)
+export const examSettingsSchema=z.object({phaseDates:z.record(z.string().max(60),targetDateSchema),subjectHours:z.record(z.string().max(85),hoursSchema),revisionHours:hoursSchema})
+export const goalDraftSchema=z.object({kind:z.enum(goalKinds),name:z.string().trim().min(1).max(60),targetDate:targetDateSchema,dailyHours:z.number().min(.5).max(24),subjects:uniqueSubjects,examSettings:examSettingsSchema.optional()})
 export type GoalDraft=z.infer<typeof goalDraftSchema>
 export const preparationGoalSchema=goalDraftSchema.extend({id:z.number().int().min(0).max(1000000),archived:z.boolean().default(false)})
 export type PreparationGoal=z.infer<typeof preparationGoalSchema>
@@ -157,24 +161,71 @@ export function initialPlan(today:string,goal:PrimaryGoal,date:string,name:strin
  return {name,goal:4,primaryGoal:goal,examDate:date,items,habits}
 }
 
-export const goalNames:Record<GoalKind,string>={gate:'GATE',upsc:'UPSC CSE',ssc:'SSC CGL',banking:'Banking examinations',cat:'CAT',jee:'JEE',neet:'NEET',placements:'Campus placements',coding:'Coding preparation',university:'University examinations',custom:'Other / custom goal'}
+export const goalNames:Record<GoalKind,string>={gate:'GATE',upsc:'UPSC CSE',ssc:'SSC CGL',banking:'Banking examinations',cat:'CAT',jee:'JEE',neet:'NEET',placements:'Campus placements',coding:'Coding preparation',university:'University examinations',custom:'Other / custom goal',...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.name])) as Record<CatalogKind,string>}
 export const goalTemplates:Record<GoalKind,string[]>={
  gate:groups[0],upsc:['Prelims','Mains','CSAT','Current affairs','Answer writing'],ssc:['Quantitative aptitude','English comprehension','General intelligence and reasoning','General awareness'],
  banking:['Quantitative aptitude','Reasoning ability','English language','General and banking awareness','Computer aptitude'],
  cat:['Verbal ability and reading comprehension','Data interpretation and logical reasoning','Quantitative aptitude'],
  jee:['Physics','Chemistry','Mathematics'],neet:['Physics','Chemistry','Biology'],
  placements:['DSA & Coding','Aptitude','Technical interviews','Communication skills','HR interviews'],
- coding:groups[1],university:[],custom:[]
+ coding:groups[1],university:[],custom:[],...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.subjects.map(s=>s.name)])) as Record<CatalogKind,string[]>
 }
 export const goalColor=(g:PreparationGoal)=>g.kind==='gate'?0:g.kind==='coding'?1:g.kind==='placements'?2:3
-export const newGoalDraft=(kind:GoalKind='gate'):GoalDraft=>({kind,name:kind==='custom'?'':goalNames[kind],targetDate:'',dailyHours:4,subjects:[...goalTemplates[kind]]})
+export const newGoalDraft=(kind:GoalKind='gate'):GoalDraft=>{
+ const exam=examFor(kind)
+ return {kind,name:kind==='custom'?'':goalNames[kind],targetDate:exam?examDefaultDate(exam):'',dailyHours:4,subjects:[...goalTemplates[kind]],...(exam?{examSettings:defaultExamSettings(exam)}:{})}
+}
+export function settingsFor(g:GoalDraft):ExamSettings|undefined{
+ const exam=examFor(g.kind)
+ if(!exam)return undefined
+ const defaults=defaultExamSettings(exam),first=firstPhase(exam)
+ return {phaseDates:{...defaults.phaseDates,...g.examSettings?.phaseDates,...(first&&g.targetDate?{[first]:g.targetDate}:{})},subjectHours:{...defaults.subjectHours,...g.examSettings?.subjectHours},revisionHours:g.examSettings?.revisionHours??defaults.revisionHours}
+}
+export function withExamDefaults(g:PreparationGoal):PreparationGoal{
+ const settings=settingsFor(g)
+ return settings?{...g,examSettings:settings}:g
+}
+export function missingExamTopics(g:PreparationGoal,items:Item[]):Item[]{
+ const exam=examFor(g.kind)
+ if(!exam)return []
+ const present=items.filter(i=>i.track===g.id&&i.kind==='Topic')
+ const ids=new Set(present.map(i=>i.syllabusTopicId).filter(Boolean))
+ const names=new Set(present.map(i=>i.group.toLowerCase()+'|'+i.title.toLowerCase()))
+ return exam.subjects.filter(s=>g.subjects.some(name=>name.toLowerCase()===s.name.toLowerCase())).flatMap(s=>s.topics.flatMap(t=>{
+ const key=exam.id+':'+t.id
+ if(ids.has(key)||names.has(s.name.toLowerCase()+'|'+t.title.toLowerCase()))return []
+ return [{...blank('Topic',g.id,'','exam-'+g.id+'-'+key),title:t.title,group:s.name,syllabusTopicId:key,minutes:0}]
+ }))
+}
+export function importExamTopics(plan:UniversalPlan,id=plan.activeGoalId):UniversalPlan{
+ const g=plan.goals.find(v=>v.id===id)
+ return g?{...plan,items:[...plan.items,...missingExamTopics(g,plan.items)]}:plan
+}
+export function examProgress(plan:UniversalPlan,g=selectedGoal(plan)){
+ const exam=examFor(g.kind),items=goalItems(plan,g.id),settings=settingsFor(g)
+ if(!exam||!settings)return undefined
+ const selected=exam.subjects.filter(s=>g.subjects.some(n=>n.toLowerCase()===s.name.toLowerCase()))
+ const topics=items.filter(i=>i.kind==='Topic')
+ const subjectRows=selected.map(s=>{
+  const completed=s.topics.filter(t=>topics.some(i=>i.done&&(i.syllabusTopicId===exam.id+':'+t.id||(!i.syllabusTopicId&&i.group.toLowerCase()===s.name.toLowerCase()&&i.title.toLowerCase()===t.title.toLowerCase())))).length
+  const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')&&i.kind!=='Mock test'&&i.kind!=='Revision'&&i.group.toLowerCase()===s.name.toLowerCase()).reduce((sum,i)=>sum+i.actual,0)
+  return {subject:s,completed,total:s.topics.length,targetHours:settings.subjectHours[s.id]??s.studyHours,actual}
+ })
+ const total=subjectRows.reduce((n,s)=>n+s.total,0),completed=subjectRows.reduce((n,s)=>n+s.completed,0)
+ const revisionActual=items.filter(i=>i.done&&(i.kind==='Mock test'||i.kind==='Revision')).reduce((n,i)=>n+i.actual,0)
+ const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')).reduce((n,i)=>n+i.actual,0)
+ const targetHours=subjectRows.reduce((n,s)=>n+s.targetHours,settings.revisionHours)
+ return {total,completed,percent:total?Math.round(completed/total*100):0,subjectRows,revisionActual,actual,targetHours,settings}
+}
 const subjectList=(items:Item[])=>Array.from(new Set(items.map(i=>i.group.trim()).filter(Boolean)))
 const unique=(values:string[])=>values.filter((x,i)=>values.findIndex(v=>v.toLowerCase()===x.toLowerCase())===i)
 export const legacyHabitTrack=(h:Habit)=>({gate:0,coding:1,placement:2,exam:3} as Partial<Record<Habit['link'],number>>)[h.link]
 export function recommendedHabits(g:PreparationGoal,today:string):Habit[]{
+ const exam=examFor(g.kind)
  return [
   {id:'study-'+g.id,name:(g.name+' study').slice(0,50),icon:g.kind==='coding'?1:g.kind==='placements'?2:0,color:goalColor(g),start:today,kind:'Measure',unit:'min',target:Math.round(g.dailyHours*60),link:'study',track:g.id,logs:{}},
-  {id:'revision-'+g.id,name:'Daily revision',icon:3,color:3,start:today,kind:'Check',unit:'',target:1,link:'revision',track:g.id,logs:{}}
+  {id:'revision-'+g.id,name:'Daily revision',icon:3,color:3,start:today,kind:'Check',unit:'',target:1,link:'revision',track:g.id,logs:{}},
+  ...(exam?exam.trackerDefaults.habitSuggestions.map((name,k):Habit=>({id:'exam-habit-'+g.id+'-'+k,name:name.slice(0,50),icon:k===4?11:0,color:(k+4)%8,start:today,kind:'Check',unit:'',target:1,link:'none',track:g.id,logs:{}})):[])
  ]
 }
 export type UniversalPlan=Plan&{goals:PreparationGoal[],activeGoalId:number,habits:Habit[]}
@@ -199,19 +250,21 @@ export const goalItems=(plan:UniversalPlan,id=plan.activeGoalId)=>plan.items.fil
 export const visibleHabits=(plan:UniversalPlan)=>plan.habits.filter(h=>(h.track??legacyHabitTrack(h))===undefined||(h.track??legacyHabitTrack(h))===plan.activeGoalId)
 export const goalSubjects=(goal:PreparationGoal)=>goal.subjects
 export function createUniversalPlan(today:string,drafts:GoalDraft[],name:string):UniversalPlan{
- const goals=drafts.map((g,index)=>({...g,id:index+4,archived:false}))
- return {name,goal:goals[0].dailyHours,goals,activeGoalId:goals[0].id,items:[],habits:goals.flatMap(g=>recommendedHabits(g,today))}
+ const goals=drafts.map((g,index)=>withExamDefaults({...g,id:index+4,archived:false}))
+ return {name,goal:goals[0].dailyHours,goals,activeGoalId:goals[0].id,items:goals.flatMap(g=>missingExamTopics(g,[])),habits:goals.flatMap(g=>recommendedHabits(g,today))}
 }
 export function addPreparationGoal(plan:UniversalPlan,draft:GoalDraft,today:string):UniversalPlan{
  const id=Math.max(3,...plan.goals.map(g=>g.id))+1
- const g={...draft,id,archived:false}
- return {...plan,goals:[...plan.goals,g],activeGoalId:id,habits:[...plan.habits,...recommendedHabits(g,today)]}
+ const g=withExamDefaults({...draft,id,archived:false})
+ return {...plan,goals:[...plan.goals,g],activeGoalId:id,items:[...plan.items,...missingExamTopics(g,[])],habits:[...plan.habits,...recommendedHabits(g,today)]}
 }
 export function updatePreparationGoal(plan:UniversalPlan,id:number,draft:GoalDraft):UniversalPlan{
  const g=plan.goals.find(g=>g.id===id)
  if(!g)return plan
  // Keep historical habit thresholds unchanged; daily study targets are independent.
- return {...plan,goals:plan.goals.map(v=>v.id===id?{...v,...draft}:v),habits:plan.habits.map(h=>h.id==='study-'+id&&h.link==='study'?{...h,name:(draft.name+' study').slice(0,50)}:h)}
+ const next=withExamDefaults({...g,...draft})
+ const added={...next,subjects:next.subjects.filter(s=>!g.subjects.some(v=>v.toLowerCase()===s.toLowerCase()))}
+ return {...plan,items:[...plan.items,...missingExamTopics(added,plan.items)],goals:plan.goals.map(v=>v.id===id?next:v),habits:plan.habits.map(h=>h.id==='study-'+id&&h.link==='study'?{...h,name:(draft.name+' study').slice(0,50)}:h)}
 }
 export function selectPreparationGoal(plan:UniversalPlan,id:number):UniversalPlan{
  return plan.goals.some(g=>g.id===id&&!g.archived)?{...plan,activeGoalId:id}:plan
@@ -225,7 +278,10 @@ export function archivePreparationGoal(plan:UniversalPlan,id:number,archived:boo
 export function addSubject(plan:UniversalPlan,id:number,subject:string):UniversalPlan{
  const clean=subject.trim()
  if(!clean)return plan
- return {...plan,goals:plan.goals.map(g=>g.id===id?{...g,subjects:unique([...g.subjects,clean])}:g)}
+ const current=plan.goals.find(g=>g.id===id)
+ if(!current||current.subjects.some(s=>s.toLowerCase()===clean.toLowerCase()))return plan
+ const next={...current,subjects:unique([...current.subjects,clean])}
+ return {...plan,goals:plan.goals.map(g=>g.id===id?next:g),items:[...plan.items,...missingExamTopics({...next,subjects:[clean]},plan.items)]}
 }
 export function subjectStats(plan:UniversalPlan,goal=selectedGoal(plan)){
  const topics=goalItems(plan,goal.id).filter(i=>i.kind==='Topic')

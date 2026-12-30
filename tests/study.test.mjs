@@ -8,8 +8,9 @@ const ts = require('typescript')
 // Load the original TS model exactly as used by Next.js.
 require.extensions['.ts'] = (module, file) => {
   const source = readFileSync(file, 'utf8')
-  module._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
+  module._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,file)
 }
+require.extensions['.tsx']=require.extensions['.ts']
 const model = require(join(process.cwd(),'app/model.ts'))
 const study = require(join(process.cwd(),'app/study.ts'))
 const today = '2026-12-29'
@@ -100,7 +101,8 @@ test('all supported examination templates are scoped, editable and never seed fa
   const p=model.createUniversalPlan(today,[g],'Student')
   assert.equal(model.selectedGoal(p).kind,kind)
   assert.deepEqual(model.selectedGoal(p).subjects,model.goalTemplates[kind])
-  assert.deepEqual(p.items,[])
+  assert.equal(p.items.length,kind==='nabard'?128:0)
+  assert.ok(p.items.every(i=>i.track===p.activeGoalId&&!i.done&&!i.date))
   assert.ok(model.visibleHabits(p).every(h=>h.track===p.activeGoalId))
   assert.deepEqual(model.planner.parse(p),p)
  }
@@ -147,4 +149,88 @@ test('legacy GATE and custom plans retain all records, phase history and stable 
  assert.deepEqual(model.goalItems(custom),[])
  assert.deepEqual(model.selectedGoal(custom).subjects,[])
  assert.deepEqual(custom.items,old.items)
+})
+
+const catalog=require(join(process.cwd(),'app/exams.ts'))
+test('NABARD dataset is complete, source-labelled and imported with stable syllabus IDs',()=>{
+ const exam=catalog.examFor('nabard')
+ assert.equal(exam.subjects.length,9)
+ assert.equal(exam.subjects.flatMap(s=>s.topics).length,128)
+ const p=model.createUniversalPlan(today,[model.newGoalDraft('nabard')],'Test')
+ assert.equal(p.items.length,128)
+ assert.equal(new Set(p.items.map(i=>i.id)).size,128)
+ assert.equal(p.items.every(i=>i.track===p.activeGoalId&&i.kind==='Topic'&&i.syllabusTopicId&&!i.done&&!i.actual&&!i.date),true)
+ assert.equal(p.goals[0].targetDate,'2027-02-01')
+ assert.equal(p.goals[0].examSettings.phaseDates.mains,'2027-03-14')
+ assert.equal(model.examProgress(p).targetHours,300)
+ assert.equal(model.examProgress(p).total,128)
+ assert.equal(model.examProgress(p).percent,0)
+ assert.equal(model.missingExamTopics(p.goals[0],p.items).length,0)
+ assert.deepEqual(model.planner.parse(JSON.parse(JSON.stringify(p))),p)
+ assert.deepEqual(exam.resources.filter(r=>r.year).map(r=>r.year),[2021,2022,2023,2024,2025])
+ assert.equal(exam.cutoffHistory.records.length,5)
+ assert.ok(exam.cutoffHistory.records.every(r=>Object.keys(r.prelims).length===5&&Object.keys(r.mains).length===5&&Object.keys(r.final).length===5))
+ assert.ok(exam.sourceNotes.some(n=>n.includes('confirmed against the official')))
+})
+test('NABARD completion, hours and settings survive JSONB round trip and goal switching',()=>{
+ let p=model.createUniversalPlan(today,[draft('gate'),model.newGoalDraft('nabard')],'Existing student')
+ const [gate,nabard]=p.goals
+ const first=p.items[0]
+ const old={...model.blank('Topic',gate.id,today,'gate-existing'),title:'TCP',group:gate.subjects[0],done:today,actual:30}
+ p={...p,activeGoalId:nabard.id,items:[...p.items.map(i=>i.id===first.id?{...i,done:today}:i),old,
+  {...model.blank('Session',nabard.id,today,'session'),title:'Reasoning practice',group:first.group,done:today,minutes:90,actual:90},
+  {...model.blank('Mock test',nabard.id,today,'mock'),title:'Mock',done:today,score:'80/100',actual:120}]}
+ let progress=model.examProgress(p)
+ assert.equal(progress.completed,1);assert.equal(progress.subjectRows[0].completed,1)
+ assert.equal(progress.actual,210);assert.equal(progress.subjectRows[0].actual,90);assert.equal(progress.revisionActual,120)
+ assert.equal(model.goalItems(p).length,130)
+ const changed={...nabard.examSettings,phaseDates:{...nabard.examSettings.phaseDates,mains:'2027-04-01'},revisionHours:50}
+ p=model.updatePreparationGoal(p,nabard.id,{...nabard,examSettings:changed})
+ assert.equal(model.examProgress(p).targetHours,310)
+ assert.equal(model.examProgress(p).settings.phaseDates.mains,'2027-04-01')
+ const restored=model.normalizePlan(model.planner.parse(JSON.parse(JSON.stringify(p))),today)
+ assert.equal(model.examProgress(restored).completed,1)
+ assert.equal(model.examProgress(restored).targetHours,310)
+ const switched=model.selectPreparationGoal(restored,gate.id)
+ assert.deepEqual(model.goalItems(switched),[old]);assert.equal(model.examProgress(switched),undefined)
+ assert.equal(model.examProgress(model.selectPreparationGoal(switched,nabard.id)).completed,1)
+})
+test('NABARD subject choices, restore and duplicate-import protection retain all existing history',()=>{
+ const draft=model.newGoalDraft('nabard')
+ const group=draft.subjects[0]
+ let p=model.createUniversalPlan(today,[{...draft,subjects:[group]}],'Student')
+ assert.equal(p.items.length,13)
+ const first=p.items[0];p.items[0]={...first,done:today}
+ p=model.updatePreparationGoal(p,p.activeGoalId,{...model.selectedGoal(p),subjects:draft.subjects})
+ assert.equal(p.items.length,128);assert.equal(p.items[0].done,today)
+ p=model.importExamTopics(p)
+ assert.equal(p.items.length,128)
+ const other=model.addPreparationGoal(p,draft,today)
+ assert.equal(other.items.length,256)
+ assert.equal(new Set(other.items.map(i=>i.id)).size,256)
+ assert.equal(model.examProgress(other).completed,0)
+ assert.equal(model.examProgress(model.selectPreparationGoal(other,p.activeGoalId)).completed,1)
+ assert.equal(model.planner.safeParse(other).success,true)
+})
+
+test('NABARD details and PYQ views render catalog content, controls and source caveats',()=>{
+ const React=require('react')
+ const {renderToStaticMarkup}=require('react-dom/server')
+ const {ExamDetails,ExamPYQs}=require(join(process.cwd(),'app/exam-panels.tsx'))
+ const exam=catalog.examFor('nabard')
+ const plan=model.createUniversalPlan(today,[model.newGoalDraft('nabard')],'Test')
+ const goal=model.selectedGoal(plan)
+ const markup=renderToStaticMarkup(React.createElement(ExamDetails,{exam,plan,goal,today,saving:false,save:()=>{},topics:()=>{},pyqs:()=>{}}))
+ assert.match(markup,/300-hour preparation plan/)
+ assert.match(markup,/Mains date/)
+ assert.match(markup,/Historical cutoffs/)
+ assert.match(markup,/aria-label="Prelims UR historical cutoff scores out of 100"/)
+ assert.match(markup,/54.5/)
+ assert.match(markup,/Historical topic analysis/)
+ assert.match(markup,/Recruitment cycle, vacancies and eligibility/)
+ assert.match(markup,/Reported dates; verify/)
+ assert.match(markup,/RDBS General/)
+ const pyq=renderToStaticMarkup(React.createElement(ExamPYQs,{exam}))
+ for(const year of [2021,2022,2023,2024,2025])assert.match(pyq,new RegExp(year+' Phase 1'))
+ assert.equal((pyq.match(/Open folder/g)||[]).length,5)
 })

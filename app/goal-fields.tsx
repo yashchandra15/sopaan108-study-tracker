@@ -1,5 +1,6 @@
 'use client'
 import {useState} from 'react'
+import {examFor} from './exams'
 import {Plus,X} from 'lucide-react'
 import {goalKinds,goalNames,goalTemplates,newGoalDraft,type GoalDraft,type GoalKind} from './model'
 
@@ -14,12 +15,13 @@ export function GoalFields({draft,change,allowKind=true,retainSubjects=false}:{d
   if(draft.subjects.length>=1000){setMessage('You can add up to 1000 subjects per goal.');return}
   patch({subjects:[...draft.subjects,value]});setSubject('');setMessage('')
  }
- const suggestions=goalTemplates[draft.kind]
+ const suggestions=goalTemplates[draft.kind],exam=examFor(draft.kind)
  const mergeTemplate=(list:string[])=>[...draft.subjects,...list.filter(s=>!draft.subjects.some(v=>v.toLowerCase()===s.toLowerCase()))].slice(0,1000)
  return <div className="goal-fields">
- {allowKind&&<label>Preparation goal<select value={draft.kind} onChange={e=>{const next=newGoalDraft(e.target.value as GoalKind);change({...next,targetDate:draft.targetDate,dailyHours:draft.dailyHours,...(retainSubjects?{subjects:draft.subjects,name:draft.name}: {})});setMessage('')}}>{goalKinds.map(k=><option key={k} value={k}>{goalNames[k]}</option>)}</select></label>}
+ {allowKind&&<label>Preparation goal<select value={draft.kind} onChange={e=>{const next=newGoalDraft(e.target.value as GoalKind);change({...next,targetDate:next.targetDate||draft.targetDate,dailyHours:draft.dailyHours,...(retainSubjects?{subjects:draft.subjects,name:draft.name}: {})});setMessage('')}}>{goalKinds.map(k=><option key={k} value={k}>{goalNames[k]}</option>)}</select></label>}
  <label>Exam or goal name<input value={draft.name} onChange={e=>patch({name:e.target.value})} required maxLength={60} placeholder="e.g. History entrance exam"/></label>
- <div className="pair goal-pair"><label>Target date<input type="date" required value={draft.targetDate} onChange={e=>patch({targetDate:e.target.value})}/></label><label>Daily study target (hours)<input type="number" required min=".5" max="24" step=".5" value={draft.dailyHours||''} onChange={e=>patch({dailyHours:Number(e.target.value)})}/></label></div>
+ <div className="pair goal-pair"><label>{exam?"First exam phase / target date":"Target date"}<input type="date" required value={draft.targetDate} onChange={e=>patch({targetDate:e.target.value})}/></label><label>Daily study target (hours)<input type="number" required min=".5" max="24" step=".5" value={draft.dailyHours||''} onChange={e=>patch({dailyHours:Number(e.target.value)})}/></label></div>
+ {exam&&<p className="muted">{exam.stream} · {exam.subjects.reduce((n,s)=>n+s.topics.length,0)} syllabus topics in the complete template. Dates from the supplied dataset are provisional; verify the official notice. All selected subjects are imported automatically.</p>}
  <div className="goal-subjects"><div className="between wrap"><strong>Selected subjects / categories</strong>{suggestions.length>0&&<button type="button" className="link" onClick={()=>patch({subjects:mergeTemplate(suggestions)})}>Use recommended template</button>}</div>
  {draft.kind==='gate'&&<small className="muted">Suggested template is for GATE CSE. Edit it for your own paper.</small>}
  {draft.kind==='custom'&&<label>Optional recommended template<select value="" onChange={e=>{const k=e.target.value as GoalKind;if(k)patch({subjects:mergeTemplate(goalTemplates[k])})}}><option value="">Start empty / choose template</option>{goalKinds.filter(k=>goalTemplates[k].length>0).map(k=><option key={k} value={k}>{goalNames[k]}</option>)}</select></label>}

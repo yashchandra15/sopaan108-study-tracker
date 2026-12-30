@@ -1,0 +1,41 @@
+// Catalog data is shared, read-only. Personal progress belongs to the goal in plans.data.
+import nabard from '../data/exams/nabard-grade-a-rdbs-general.json'
+
+export type ExamSubject = {
+ id:string; name:string; studyHours:number; section:string; phases:string[];
+ prelimsMarks:number|null; prelimsQuestions:number|null; topics:{id:string;title:string}[]
+}
+export type ExamResource={id:string;title:string;type:string;year?:number;phases?:string[];sizeMB?:number;pageCount?:number;url?:string;folderUrl?:string;fileUrl?:string|null}
+export type ExamCatalogEntry={
+ schemaVersion:number; id:string; name:string; organization:string; post:string; stream:string; lastReviewed:string; sourceNotes:string[];
+ sources:Record<string,string>;
+ cycle:{label:string;status:string;[key:string]:unknown};
+ eligibility:Record<string,unknown>; phases:Record<string,unknown>; subjects:ExamSubject[];
+ studyPlan:{totalHours:number;subjectHours:number;revisionAndMocksHours:number;revisionIntervalsDays:number[];suggestedFullMocks:number;fullMockStartCompletionPct:number;note:string};
+ cutoffHistory:{maxMarks:Record<string,number>;records:({year:number;stream:string;status:string}&Record<string,unknown>)[];note:string};
+ historicalAnalysis:{year:number;phase:string;subject:string;questions:Record<string,number>}[];
+ resources:ExamResource[];studyResources:Record<string,string[]>;career:{roleSummary:string[];salaryNote:string};
+ trackerDefaults:{progressScope:string;statusOptions:string[];habitSuggestions:string[];dashboardCards:string[];showUnrelatedExamCards:boolean};
+}
+// To introduce another detailed exam, add its dataset and register it here.
+export const examCatalog={nabard:nabard as unknown as ExamCatalogEntry}
+export type CatalogKind=keyof typeof examCatalog
+export const examKinds=Object.keys(examCatalog) as CatalogKind[]
+export function examFor(kind:string):ExamCatalogEntry|undefined{
+ return Object.hasOwn(examCatalog,kind)?examCatalog[kind as CatalogKind]:undefined
+}
+export function examDates(exam:ExamCatalogEntry){
+ const phases=Object.keys(exam.phases)
+ return Object.fromEntries(phases.flatMap(phase=>{
+  const value=exam.cycle[phase]
+  return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?[[phase,value]]:[]
+ }))
+}
+export const firstPhase=(exam:ExamCatalogEntry)=>Object.keys(examDates(exam))[0]
+export function examDefaultDate(exam:ExamCatalogEntry){return Object.values(examDates(exam))[0]??''}
+export function defaultExamSettings(exam:ExamCatalogEntry){
+ return {phaseDates:examDates(exam),subjectHours:Object.fromEntries(exam.subjects.map(s=>[s.id,s.studyHours])),revisionHours:exam.studyPlan.revisionAndMocksHours}
+}
+export type ExamSettings=ReturnType<typeof defaultExamSettings>
+export function phaseLabel(value:string){return value==='prelims'?'Prelims':value==='mains'?'Mains':value==='final'?'Final merit':value.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')}
+export function resourceUrl(r:ExamResource){return r.fileUrl||r.url||r.folderUrl}

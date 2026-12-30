@@ -6,7 +6,7 @@ import {join} from 'node:path'
 const require=createRequire(import.meta.url)
 const ts=require('typescript')
 require.extensions['.ts']=(module,file)=>{
- module._compile(ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
+ module._compile(ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText,file)
 }
 const root=process.cwd()
 let session={client:null,user:null}
@@ -206,4 +206,28 @@ test('universal onboarding stores only selected goals, preserves each owner and 
  assert.equal((await PUT(put(1,switched))).status,204)
  assert.equal(model.selectedGoal(db.get(owner).data).kind,'ssc')
  assert.equal(JSON.stringify(db.get(otherOwner)),otherBefore)
+})
+
+test('NABARD onboarding persists all topics and separate users never share completion state',async()=>{
+ const secondOwner='9be650d4-6c02-46f0-9d25-3dd88cbba759'
+ const db=new Map()
+ const client={from(table){assert.equal(table,'plans');return {
+  async upsert(row){if(!db.has(row.owner))db.set(row.owner,{data:row.data,version:row.version});return {error:null}},
+  update(value){const filter={};const q={eq(k,v){filter[k]=v;return q},select(){return q},async maybeSingle(){const row=db.get(filter.owner);if(!row||row.version!==filter.version)return {data:null,error:null};db.set(filter.owner,value);return {data:{version:value.version},error:null}}};return q}
+ }}}
+ const create=()=>new Request(url+'/api/planner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goals:[model.newGoalDraft('nabard')]})})
+ for(const id of [owner,secondOwner]){
+  session={client,user:{id}}
+  assert.equal((await createPlan(create())).status,204)
+  assert.equal(db.get(id).data.items.length,128)
+ }
+ const first=db.get(owner).data
+ const finished={...first,items:first.items.map((i,k)=>k===0?{...i,done:'2026-12-30'}:i)}
+ session={client,user:{id:owner}}
+ assert.equal((await PUT(put(1,finished))).status,204)
+ assert.equal(model.examProgress(db.get(owner).data).completed,1)
+ assert.equal(model.examProgress(db.get(secondOwner).data).completed,0)
+ assert.equal((await PUT(put(1,first))).status,409)
+ assert.equal((await createPlan(create())).status,204)
+ assert.equal(model.examProgress(db.get(owner).data).completed,1)
 })

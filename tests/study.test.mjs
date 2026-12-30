@@ -92,6 +92,10 @@ test('authentication errors give actionable messages without disclosing sign-in 
  assert.match(authMessage({code:'email_exists'},'signup'),/may already exist/)
  assert.match(authMessage({name:'AuthRetryableFetchError'},'login'),/Unable to connect/)
  assert.match(authMessage({status:429},'forgot'),/Too many attempts/)
+ assert.match(authMessage({status:500,code:'unexpected_failure'},'forgot'),/email service is currently unavailable/)
+ assert.match(authMessage({status:403,code:'email_address_not_authorized'},'forgot'),/email service is currently unavailable/)
+ assert.match(authMessage({name:'TypeError'},'forgot'),/Unable to connect/)
+ assert.match(authMessage({status:429,code:'over_email_send_rate_limit'},'forgot'),/Too many attempts/)
 })
 
 const draft=(kind,name=model.goalNames[kind])=>({...model.newGoalDraft(kind),name,targetDate:'2027-11-30'})

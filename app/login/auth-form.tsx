@@ -24,7 +24,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
    if(mode==='forgot'){
     const {error}=await auth.resetPasswordForEmail(email.trim(),{redirectTo:callback+'?next=/reset-password'})
     if(error)throw error
-    setMessage('If an account exists for this email, check your inbox (including spam) for a password reset link.')
+    setMessage('If an account exists for this email, check your inbox (including spam) for a password reset link. Open the latest link in the same browser if possible.')
    }else if(mode==='signup'){
     if(password.length<8){setError('Use a password with at least 8 characters.');return}
     const {data,error}=await auth.signUp({email:email.trim(),password,options:{emailRedirectTo:callback,data:{full_name:name.trim()}}})

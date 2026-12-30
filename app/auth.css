@@ -66,3 +66,5 @@
 .goal-actions{display:flex;gap:7px;flex-wrap:wrap}
 .goal-actions .btn{min-height:38px}
 @media(max-width:440px){.goal-pair{flex-direction:column;align-items:stretch}.goal-editor{padding:10px}.subject-add .btn{padding:8px}.subject-add .btn svg{width:15px}}
+
+.goal-fields label>.muted{font-size:.8rem;font-weight:400;line-height:1.4}

@@ -192,6 +192,10 @@ export const newGoalDraft=(kind:GoalKind='gate'):GoalDraft=>{
  const exam=examFor(kind)
  return {kind,name:kind==='custom'?'':exam?.tools?.yearSelection?exam.name+' '+examDefaultDate(exam).slice(0,4):goalNames[kind],targetDate:exam?examDefaultDate(exam):'',dailyHours:4,subjects:[...goalTemplates[kind]],...(exam?{examSettings:defaultExamSettings(exam)}:{})}
 }
+// Changing exam type must start from the new template, never relabel old study data.
+export function draftForExamChange(previous:GoalDraft,kind:GoalKind):GoalDraft{
+ return {...newGoalDraft(kind),dailyHours:previous.dailyHours}
+}
 export function settingsFor(g:GoalDraft):ExamSettings|undefined{
  const exam=examFor(g.kind)
  if(!exam)return undefined
@@ -277,7 +281,7 @@ export function addPreparationGoal(plan:UniversalPlan,draft:GoalDraft,today:stri
 }
 export function updatePreparationGoal(plan:UniversalPlan,id:number,draft:GoalDraft):UniversalPlan{
  const g=plan.goals.find(g=>g.id===id)
- if(!g)return plan
+ if(!g||draft.kind!==g.kind)return plan
  // Keep historical habit thresholds unchanged; daily study targets are independent.
  const next=withExamDefaults({...g,...draft})
  const added={...next,subjects:next.subjects.filter(s=>!g.subjects.some(v=>v.toLowerCase()===s.toLowerCase()))}

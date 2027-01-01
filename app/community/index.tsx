@@ -10,7 +10,7 @@ import {Widget,Ranking,Overview,Challenges} from './board'
 import {Buddies,Circles} from './circles'
 import Live from './live'
 
-type Props={owner:string,goal:PreparationGoal,page:number,go:(n:number)=>void,focus:Focus,open:()=>void}
+type Props={markInvited?:(value:boolean)=>void,owner:string,goal:PreparationGoal,page:number,go:(n:number)=>void,focus:Focus,open:()=>void}
 const inviteKey='s108.circle-invitation'
 async function call<T>(owner:string,goal:number,payload:Record<string,unknown>):Promise<T>{
  const res=await fetch('/api/community',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner,goal,payload}),signal:AbortSignal.timeout(15000),cache:'no-store'})
@@ -19,7 +19,7 @@ async function call<T>(owner:string,goal:number,payload:Record<string,unknown>):
  return result
 }
 const message=(e:unknown)=>e instanceof Error?e.message:'Community unavailable. Please retry.'
-export default function Community({owner,goal,page,go,focus,open}:Props){
+export default function Community({owner,goal,page,go,focus,open,markInvited}:Props){
  const [edit,editing]=useState(false),[busy,saving]=useState(false),[error,fail]=useState(''),[note,notify]=useState(''),[code,invite]=useState('')
  const [filters,set]=useState<Filters>(defaults),[chosen,pick]=useState(''),[search,find]=useState({page:0,q:''})
  const [result,show]=useState<{key:string,data:Snapshot,offset:number}>()
@@ -30,7 +30,7 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
  const joined=previous?.circles?.filter(c=>c.role)||[]
  const circle=scope==='circle'?chosen||joined[0]?.id:undefined
  const query=page===search.page?search.q:''
- const key=JSON.stringify({op:'read',scope:scope==='circle'&&!circle?'exam':scope,period:page===15?filters.period:'week',metric:page===15?filters.metric:'time',circle,query,compact,overview:page===13})
+ const key=JSON.stringify({op:'read',scope:scope==='circle'&&!circle?'exam':scope,period:page===15?filters.period:'week',metric:page===15?filters.metric:'time',circle,query,compact,checklist:page===0&&!!markInvited,overview:page===13})
  const data=key===result?.key?result.data:undefined
  const refresh=useCallback(()=>reload(v=>v+1),[])
  const revision=focus.confirmed.revision
@@ -42,6 +42,7 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
    try{
     const snapshot=await call<Snapshot>(owner,track,JSON.parse(key))
     if(!alive||id!==serial.current)return
+    if(snapshot.invited||snapshot.friends?.some(f=>!f.incoming))markInvited?.(true)
     show({data:snapshot,key,offset:snapshot.now-Math.round((before+Date.now())/2)})
     fail('')
     if(snapshot.board?.mine&&snapshot.profile?.alerts){
@@ -63,7 +64,7 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
   const timer=setInterval(check,page===16?8000:compact?30000:20000)
   window.addEventListener('online',check);document.addEventListener('visibilitychange',check)
   return ()=>{alive=false;clearInterval(timer);window.removeEventListener('online',check);document.removeEventListener('visibilitychange',check)}
- },[owner,track,key,version,page,active,revision,compact])
+ },[owner,track,key,version,page,active,revision,compact,markInvited])
  useEffect(()=>{
   if(!pool)return
   const client=browserClient()
@@ -93,6 +94,7 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
   saving(true);notify('')
   try{
    const reply=await call<{circle?:string}>(owner,track,payload)
+   if(payload.op==='request'||payload.op==='invite')markInvited?.(true)
    if(reply.circle)pick(reply.circle)
    if(['leave','hide'].includes(String(payload.op))&&circle===payload.circle)pick('')
    notify(payload.op==='report'?'Report received for review.':payload.op==='schedule'?'Scheduled. Choose Join to start with your circle.':'Saved.')
@@ -114,7 +116,7 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
  {scope==='circle'&&joined.length>0&&<div className="fw-line"><label>Active circle<select value={circle||''} onChange={e=>pick(e.target.value)}>{joined.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
  {page!==14&&<button className="link" onClick={()=>go(14)}>Manage circles</button>}</div>}
  {!data!.entry?.ranked||!data!.profile?.share_hours?<p className="sc-info">Your Rank Board participation is off. To appear, enable rankings and study hours in Profile & privacy.</p>:null}
- {page===13?<Overview {...ctx}/>:page===14?<Circles ctx={ctx} code={code} clear={()=>{sessionStorage.removeItem(inviteKey);invite('')}} {...searchProps}/>:page===15?<Ranking ctx={ctx} filters={filters} filter={patch=>set({...filters,...patch})}/>:page===16?<Live key={circle} ctx={ctx} focus={focus} open={open} offset={result?.offset||0}/>:page===17?<Buddies ctx={ctx} {...searchProps}/>:<Challenges {...ctx}/>}
+ {page===13?<Overview {...ctx}/>:page===14?<Circles ctx={ctx} code={code} clear={()=>{sessionStorage.removeItem(inviteKey);invite('')}} {...searchProps}/>:page===15?<Ranking ctx={ctx} filters={filters} filter={patch=>set({...filters,...patch})}/>:page===16?<Live key={circle} ctx={ctx} focus={focus} open={open} offset={result?.offset||0}/>:page===17?<Buddies ctx={ctx} {...searchProps}/>:<Challenges {...ctx} run={focus.data.state.run}/>}
  <p>Manual entries and imports stay in your personal Progress. Competitive totals exclude pauses, breaks, duplicate intervals and sessions without a timely server start. Rankings measure timer activity and do not prove attention. Rest when you need to.</p>
  </>}
  </div>

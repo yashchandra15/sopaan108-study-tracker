@@ -4,7 +4,7 @@ import {Copy,Lock,Globe2} from 'lucide-react'
 import {Avatar,Identity,Photo,Report,time,when} from './common'
 import {Activity,InviteBuddy,RankTable} from './board'
 import {Meter} from '../focus/stats'
-import type {Circle,Context,Person,Room} from './model'
+import {quantity,type Circle,type Context,type Person,type Room} from './model'
 
 function Editor({ctx,circle}:{ctx:Context,circle?:Circle}){
  return <details className="sc-fold"><summary>{circle?'Edit circle & weekly target':'Create a Study Circle'}</summary>
@@ -78,7 +78,7 @@ function Management({ctx,c}:{ctx:Context,c:Circle}){
  const room=ctx.data.room!,admin=room.role==='admin',mod=admin||room.role==='moderator'
  const act=(op:string,handle?:string)=>ctx.change({op,circle:c.id,handle})
  return <>
- <section className="panel"><div className="fw-line"><Avatar person={c}/><span><h2>{c.name}</h2><small>{c.private?'Private':'Public'} · {room.role} · {c.members} members</small></span><button className="btn primary" onClick={()=>ctx.select(c.id,16)}>Focus Together</button></div>
+ <section className="panel"><div className="fw-line"><Avatar person={c}/><span><h2>{c.name}</h2><small>{c.private?'Private':'Public'} · {room.role} · {quantity(c.members,'member')}</small></span><button className="btn primary" onClick={()=>ctx.select(c.id,16)}>Focus Together</button></div>
  <p>{c.description}</p><Meter name="Shared progress this week" value={ctx.data.board.weekly/60000} max={c.hours*60}/>
  <div className="fw-line"><small>This month · {time(ctx.data.board.monthly)} from visible participants</small><button className="link" onClick={()=>ctx.select(c.id,18)}>Group challenges</button></div>
  {admin&&<Editor ctx={ctx} circle={c}/>}
@@ -116,7 +116,7 @@ export function Circles({ctx,code,clear,query,update}:{ctx:Context,code:string,c
  <button disabled={ctx.busy} className="btn primary">Join by code</button>{code&&<button type="button" className="link" onClick={clear}>Dismiss invitation</button>}</form>
  <Editor ctx={ctx}/>
  <Search key={query} query={query} update={update}/>
- <div className="sc-grid">{data.circles.map(c=><div className="sc-tile" key={c.id}><div className="fw-line"><Avatar person={c}/><span><b>{c.name}</b><small>{c.members} members · {c.hours}h goal</small></span>{c.private?<Lock/>:<Globe2/>}</div>
+ <div className="sc-grid">{data.circles.map(c=><div className="sc-tile" key={c.id}><div className="fw-line"><Avatar person={c}/><span><b>{c.name}</b><small>{quantity(c.members,'member')} · {c.hours}h goal</small></span>{c.private?<Lock/>:<Globe2/>}</div>
  <p>{c.description}</p>{c.role&&c.starts&&c.starts>data.now&&<b className="sc-live">Round scheduled · {when(c.starts)}</b>}
  <div className="sc-actions">{c.role?<button onClick={()=>ctx.select(c.id)}>{circle?.id===c.id?'Selected · '+c.role:'Open circle'}</button>:<>
  <button onClick={()=>change({op:'join',circle:c.id})}>{c.offered?'Accept invite':'Join circle'}</button>

@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useId,useState,type ReactNode} from 'react'
+import {useCallback,useEffect,useId,useState,type ReactNode} from 'react'
 import {ChevronDown} from 'lucide-react'
 
 // A preference is local to this account on this browser. Storage can be
@@ -16,10 +16,10 @@ export function useDeviceFlag(owner:string,name:string){
   window.addEventListener('storage',sync)
   return ()=>{clearTimeout(timer);window.removeEventListener('storage',sync)}
  },[key])
- function update(value:boolean){
+ const update=useCallback((value:boolean)=>{
   set({key,value})
   try{localStorage.setItem(key,value?'1':'0')}catch{/* use in-memory state */}
- }
+ },[key])
  return [saved.key===key&&saved.value,update,saved.key===key] as const
 }
 

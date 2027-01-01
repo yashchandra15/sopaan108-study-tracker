@@ -1,5 +1,6 @@
 "use client"
-import {SidebarSection} from './sidebar'
+import {GettingStarted} from './getting-started'
+import {SidebarSection,useDeviceFlag} from './sidebar'
 import Community from './community'
 import {routes,sections} from './community/model'
 import {Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal} from 'lucide-react'
@@ -8,7 +9,7 @@ import {unlock} from './focus/audio'
 import World,{type Destination} from './focus/world'
 import {planner} from './model'
 import {useFocus,storageKey,queuedPlan} from './focus/sync'
-import {emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
+import {pomodoro,emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
 import {Analytics,details,taskMinutes} from './focus/stats'
 import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Settings,Plus,Clock3,ChevronLeft,ChevronRight,ChevronDown,Flame,Menu,X,Check,Ellipsis,Trash2,Timer,Search,Flag,NotebookPen,CheckCircle2,Sun,Sunset,Moon,Copy} from 'lucide-react'
@@ -81,6 +82,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const pendingKey=queuedPlan(owner)
  const [offline,setOffline]=useState(''),[conflict,conflicted]=useState(false)
  const focus=useFocus(owner,raw)
+ const [dismissed,dismiss,loadedDismissal]=useDeviceFlag(owner,'getting-started.dismissed')
+ const [invited,markInvited,loadedInvite]=useDeviceFlag(owner,'getting-started.invited')
+ const checklist=loadedDismissal&&loadedInvite&&!dismissed
  useEffect(()=>{
   let busy=false,alive=true
   async function flush(){
@@ -303,7 +307,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <button className="addrow" onClick={()=>add()}><Plus size={18}/> Add task</button></section>
  const revision=<section className="panel revisions"><div className="between"><h2>Revision queue</h2><button className="link" onClick={()=>go(8)}>View all</button></div>{queue.slice(0,3).map(i=>row(i,"queue"))}{!queue.length&&<button className="addrow" onClick={()=>add("Revision")}><Plus/> Add revision</button>}</section>
  function overview(){
- return <><FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>
+ return <>{checklist&&focus.ready&&<GettingStarted dailyHours={activeGoal.dailyHours} finished={focus.data.rows.some(pomodoro)} invited={invited}
+  edit={()=>setModal('manage')} start={()=>openWorld(emptyLink(track))} invite={()=>go(17)} dismiss={()=>dismiss(true)}/>}
+ <FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>
  {exam&&<ExamOverview exam={exam} plan={plan} goal={activeGoal} today={today} open={()=>go(10)} topics={()=>go(4)}/>}
  <div className="between wrap subject-heading"><h2>{activeGoal.name} preparation</h2><button className="link" onClick={()=>setModal('subject')}><Plus/>Add subject</button></div>
  {!topicCards.length?<section className="panel empty subject-empty"><strong>No subjects yet</strong><p>Build your own preparation categories and topics.</p><button className="btn primary" onClick={()=>setModal('subject')}><Plus/>Add your first subject</button></section>:<div className="cards dynamic-cards">{topicCards.map((c,t)=>{
@@ -370,7 +376,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
  <div className="actions">{page>=13?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></>}</div></header>
  {page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- <Community key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
+ <Community markInvited={checklist&&!invited?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}

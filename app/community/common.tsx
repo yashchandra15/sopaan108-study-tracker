@@ -2,7 +2,7 @@
 import {useState} from 'react'
 import {Award,Camera,Flag,ShieldCheck} from 'lucide-react'
 import {duration,type PreparationGoal} from '../model'
-import {badges,cohortLabel,variants,type Change,type Person,type Row,type Snapshot} from './model'
+import {badges,quantity,cohortLabel,variants,type Change,type Person,type Row,type Snapshot} from './model'
 export const time=(ms:number)=>duration(ms/60000)
 export const when=(date:number|string)=>new Date(date).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})
 export function Avatar({person}:{person:{name:string,photo:string}}){
@@ -51,7 +51,7 @@ export function Report({change,handle,circle}:{change:Change,handle?:string,circ
 export function RecordCard({row,compare}:{row:Row,compare?:Row|null}){
  const awards=badges(row)
  return <div className="sc-facts"><Identity person={row} online={row.active}/>{row.bio&&<p>{row.bio}</p>}
- <div className="fw-values">{Object.entries({'Best day':time(row.record),'Longest streak':row.best+' days','This week':time(row.week),'This month':time(row.month),'All Pomodoros':row.pomodoros}).map(([k,v])=><div key={k}><small>{k}</small><b>{v}</b></div>)}</div>
- {compare&&!row.mine&&<p>Your week · {time(compare.week)} across {compare.weekDays} days. Their week · {time(row.week)} across {row.weekDays} days.</p>}
+ <div className="fw-values">{Object.entries({'Best day':time(row.record),'Longest streak':quantity(row.best,'day'),'This week':time(row.week),'This month':time(row.month),'All Pomodoros':row.pomodoros}).map(([k,v])=><div key={k}><small>{k}</small><b>{v}</b></div>)}</div>
+ {compare&&!row.mine&&<p>Your week · {time(compare.week)} across {quantity(compare.weekDays,'day')}. Their week · {time(row.week)} across {quantity(row.weekDays,'day')}.</p>}
  <div className="sc-tags">{awards.map(label=><span key={label}><Award/>{label}</span>)}</div></div>
 }

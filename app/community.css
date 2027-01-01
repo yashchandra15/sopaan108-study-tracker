@@ -67,3 +67,6 @@
 .sc-room .pw-change{background:#10182799;border:1px solid #ffffff80;color:white;border-radius:22px;padding:8px 14px;font-size:.82rem}
 .sc-toolbar{border-bottom:1px solid var(--line);padding-bottom:12px}
 .sc-toolbar>div:first-child{flex:1 1 160px;min-width:0}
+.sc-challenge{display:grid;align-content:start;gap:7px}
+.sc-challenge .sc-info{padding:9px 12px;color:var(--ink)}
+.sc .sc-challenge .sc-live{color:var(--leaf)}

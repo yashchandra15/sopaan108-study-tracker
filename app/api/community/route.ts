@@ -23,6 +23,11 @@ export async function POST(req:Request){
   console.error('Community request failed',error.code)
   return reply('Community could not refresh. Please retry.',503)
  }
+ if(payload.op==='read'&&payload.compact&&payload.checklist&&data?.profile){
+  // Only the signed-in sender's completion flag belongs on the dashboard.
+  const sent=await db.from('sc_friends').select('sender').eq('sender',user.id).limit(1)
+  if(!sent.error)data.invited=!!sent.data?.length
+ }
  if(payload.op==='read'&&payload.overview&&!payload.compact&&data?.entry){
   // The API derives both pool and membership from the authorized snapshot.
   const snapshot=data as Snapshot,team=snapshot.entry!.pool

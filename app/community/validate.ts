@@ -5,7 +5,7 @@ const photo=z.string().max(12000).regex(/^(?:data:image\/jpeg;base64,\/9j\/[a-zA
 const count=z.number().int().min(1).max(10000)
 const circle={circle:id},person={handle}
 const details={name:label(52),photo,description:label(260,0),private:flag,hours:count}
-const read=z.object({op:z.literal('read'),scope:z.enum(['exam','friends','circle']),period:z.enum(['today','week','month','all']),metric:z.enum(['time','cycles','consistency','goal','streak','challenges']),query:z.string().trim().max(60),circle:id.optional(),compact:flag.optional(),overview:flag.optional()}).transform(p=>
+const read=z.object({op:z.literal('read'),scope:z.enum(['exam','friends','circle']),period:z.enum(['today','week','month','all']),metric:z.enum(['time','cycles','consistency','goal','streak','challenges']),query:z.string().trim().max(60),circle:id.optional(),compact:flag.optional(),checklist:flag.optional(),overview:flag.optional()}).transform(p=>
  p.scope==='friends'?{...p,query:p.query.replace(/^@/,'').trim()}:p
 )
 const write=z.union([

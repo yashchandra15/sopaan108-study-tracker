@@ -196,3 +196,9 @@ footer{justify-content:flex-end;gap:10px;padding-top:15px;border-top:1px solid v
 .nav-toggle:hover{color:var(--hot)}
 aside nav small:has(.nav-toggle){margin-block:14px 4px}
 @media(max-width:960px){.nav-toggle{min-height:44px}}
+.start-list{margin:0 0 20px}
+.start-list>div:last-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin-top:10px}
+.start-list>div:last-child button{justify-content:flex-start;gap:10px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;font-size:.9rem;font-weight:650}
+.start-list>div:last-child button:hover{border-color:var(--accent)}
+.start-list>div:last-child svg{color:var(--hot)}
+.start-list small{display:block;color:var(--soft);margin-top:4px;font-weight:500}

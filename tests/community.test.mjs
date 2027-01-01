@@ -46,7 +46,13 @@ test('buddy search trims the optional @ without changing circle queries or treat
 test('community route refuses unsigned, cross-site and wrong-owner requests, never accepts caller authority',async()=>{
  let user=null
  const calls=[]
- const admin={rpc(fn,args){calls.push({fn,args});return {data:{ok:true}}}}
+ const admin={rpc(fn,args){calls.push({fn,args});return {data:{ok:true,profile:{}}}},
+  from(name){
+   assert.equal(name,'sc_friends')
+   return {select(column){assert.equal(column,'sender');return this},
+    eq(field,id){assert.equal(field,'sender');assert.equal(id,owner);return this},
+    limit(n){assert.equal(n,1);return {data:[{sender:owner}]}}}
+  }}
  for(const [file,exports] of [['server',{authenticatedClient:async()=>({user})}],['admin',{adminClient:()=>admin}]]){
   require.cache[require.resolve('../lib/supabase/'+file+'.ts')]={exports,loaded:true}
  }
@@ -63,6 +69,9 @@ test('community route refuses unsigned, cross-site and wrong-owner requests, nev
  assert.deepEqual(calls[0],{fn:'sc_read',args:{me:owner,track:4,p:read}})
  assert.equal((await post(body(profile))).status,200)
  assert.equal(calls[1].fn,'sc_change')
+ const dashboard=await (await post(body({...read,compact:true,checklist:true}))).json()
+ assert.equal(dashboard.invited,true)
+ assert.ok(!JSON.stringify(dashboard).includes(owner))
 })
 const plan=createUniversalPlan('2027-01-01',[{name:'GATE',kind:'gate',targetDate:'2027-02-06',dailyHours:2,subjects:[]}],'Test')
 test('each room timer starts on consent, honors pauses and preserves personal presets',()=>{
@@ -161,4 +170,47 @@ test('sidebar sections start expanded with a distinct labelled control for each 
  for(const id of ids)assert.ok(html.includes('id="'+id+'"'))
  assert.equal(html.match(/aria-expanded="true"/g).length,3)
  assert.ok(!html.includes(owner))
+})
+
+test('number labels use singular for one member, participant, day and round',()=>{
+ const {quantity}=require('../app/community/model.ts')
+ for(const unit of ['member','participant','round','day']){
+  assert.equal(quantity(1,unit),'1 '+unit)
+  for(const value of [0,2])assert.equal(quantity(value,unit),value+' '+unit+'s')
+ }
+ const html=render(RankTable,{board:{...board,count:1,mine:null,rows:[{...mine,mine:false,rank:1,score:1}]},metric:'cycles'})
+ assert.match(html,/1 participant ·/)
+ assert.match(html,/1 round</)
+ assert.doesNotMatch(html,/1 participants|1 rounds/)
+})
+test('weekly limits use Monday IST, credit today at most once and distinguish closed from completed',()=>{
+ const {weekWindow,weeklyLimits}=require('../app/community/week.ts')
+ const sunday=Date.parse('2027-01-03T23:30:00+05:30')
+ const monday=Date.parse('2027-01-04T00:00:00+05:30')
+ assert.equal(weekWindow(sunday).reset,monday)
+ assert.equal(weekWindow(monday).reset,monday+7*86400000)
+ const stats=(patch={},now=sunday)=>({now,entry:{goal:4,target_ms:60*minute},board:{...board,weekly:0,mine:{...mine,week:0,today:0,weekDays:6,goals:4,...patch}}})
+ const check=weeklyLimits(stats(),2)
+ assert.equal(check('days',7),'open')
+ assert.equal(check('goals',5),'closed')
+ assert.equal(check('hours',1),'closed')
+ assert.equal(check('collective',1),'open')
+ assert.equal(check('cycles',31),'closed')
+ assert.equal(weeklyLimits(stats({today:minute}),1)('days',7),'closed')
+ assert.equal(weeklyLimits(stats({today:60*minute}),1)('goals',5),'closed')
+ assert.equal(weeklyLimits(stats({today:45*minute}),1)('goals',5),'open')
+ assert.equal(weeklyLimits(stats({weekDays:7}),1)('days',7),'complete')
+ assert.equal(weeklyLimits(stats({weekDays:0},monday),1)('days',7),'open')
+ const html=render(Challenges,{data:stats({today:minute}),busy:false})
+ assert.match(html,/Monday at midnight IST/)
+ assert.match(html,/No longer possible this week/)
+})
+test('dashboard checklist offers real next steps and disappears when all are complete',()=>{
+ const {GettingStarted}=require('../app/getting-started.tsx')
+ const props={dailyHours:2,finished:false,invited:false}
+ const html=render(GettingStarted,props)
+ assert.match(html,/1 of 3/)
+ for(const label of ['Set a daily goal','Finish one Pomodoro','Invite a buddy','Dismiss getting started checklist'])assert.ok(html.includes(label))
+ assert.match(render(GettingStarted,{...props,finished:true}),/2 of 3/)
+ assert.equal(render(GettingStarted,{...props,finished:true,invited:true}),'')
 })

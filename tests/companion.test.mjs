@@ -48,3 +48,21 @@ test('one card per stable profile including accepted and pending',()=>{
  const me={studentId:'a',handle:'student'}
  assert.deepEqual(buddyLists({friends:[{...me,accepted:true}],students:[me,me]},true),{matches:[me],others:[]})
 })
+const recovery=require('../app/recovery.ts')
+test('capacity excludes rest days and safely handles missing days',()=>{
+ assert.equal(recovery.capacity(700,1.51,36,8).shortfall,410.49)
+ assert.equal(recovery.capacity(10,0,0,2).average,null)
+ assert.equal(recovery.outlook(create('custom'),today,[0,1,2,3,4,5,6]).working,0)
+})
+test('backlog respects capacity, protects existing dates, completed tasks and later changes',()=>{
+ const p=create('custom');p.goals[0].targetDate='2027-01-05'
+ p.items=['2026-12-01',today,'',''].map((date,k)=>({...model.blank('Task',4,date,String(k)),title:'Work',minutes:45,done:k===3?today:''}))
+ const r=recovery.recover(p,today,recovery.strategies[1],[6],1,true)
+ assert.equal(r.moves.length,1);assert.equal(r.moves[0].assigned,'2027-01-03')
+ assert.equal(r.deferred.length,1)
+ const next=recovery.moveTasks(p,r.moves)
+ assert.equal(model.planner.safeParse(next).success,true)
+ assert.deepEqual(recovery.moveTasks(next,r.moves,true).items,p.items)
+ next.items[0].done=today
+ assert.equal(recovery.moveTasks(next,r.moves,true).items[0].done,today)
+})

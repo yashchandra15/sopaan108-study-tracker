@@ -30,3 +30,7 @@
 @media(max-width:1150px){.companion .pairing.work{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.companion .pairing,.subject-grid{grid-template-columns:minmax(0,1fr)}.companion .panel{padding:14px}.companion{gap:12px}.companion .agenda .row{flex-wrap:wrap}.companion .agenda .rowtext{min-width:48%}.companion .agenda .duration{font-size:.8rem}.companion .focusbar button{padding:6px}.companion .datebar button{min-width:0}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.companion .recovery{border-inline-start:4px solid var(--accent)}
+.companion .recovery p{margin:5px 0}
+.companion fieldset,.backlog-item{padding:12px 0;border:none;border-top:1px solid var(--line);margin-top:12px}
+.scroll-list{max-height:300px;overflow:auto}

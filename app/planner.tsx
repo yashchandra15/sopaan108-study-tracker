@@ -1,4 +1,5 @@
 "use client"
+import {Recovery} from "./recovery-panel"
 import {GettingStarted} from './getting-started'
 import {SidebarSection,useDeviceFlag} from './sidebar'
 import Community from './community'
@@ -322,6 +323,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {next&&!run&&<button className="link" onClick={()=>show(next)}>View task</button>}
  <button className="link" onClick={()=>queue.length?begin(queue[0]):add('Revision',today)}>{queue.length?'Start revision':'Plan revision'}</button></div></section>
  </div>
+ <Recovery key={track} plan={plan} today={today} saving={saving} save={save}/>
  <div className="pairing work"><div className="pile">{agenda}</div><div className="pile">{revision}<Due items={items} today={today} show={show}/></div></div>
  {checklist&&focus.ready&&<GettingStarted dailyHours={activeGoal.dailyHours} finished={focus.data.rows.some(pomodoro)} invited={invited}
  edit={()=>setModal('manage')} start={()=>openWorld(emptyLink(track))} invite={()=>go(17)} dismiss={()=>dismiss(true)}/>}

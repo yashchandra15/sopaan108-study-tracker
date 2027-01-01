@@ -38,10 +38,12 @@ export type Link=z.infer<typeof link>
 type Context=Link & {title:string,topicName:string,kind:string}
 export const emptyLink=(track:number):Link=>({track,group:'',topic:'',task:''})
 const id=z.string().uuid()
+const resumeSettings=preferences.pick({focus:true,short:true,long:true,room:true,volumes:true,bell:true})
+export function sessionSettings(p:Settings){return resumeSettings.parse(p)}
 const command=z.discriminatedUnion('type',[
  z.object({type:z.literal('favourite'),room:roomId,value:z.boolean()}),
  z.object({type:z.literal('settings'),patch:preferences.partial()}),
- z.object({type:z.literal('start'),mode:z.enum(modes),link,roomMinutes:z.literal(25).optional()}),
+ z.object({type:z.literal('start'),mode:z.enum(modes),link,restore:resumeSettings.optional(),deep:z.boolean().optional(),roomMinutes:z.literal(25).optional()}),
  z.object({type:z.literal('control'),action:z.enum(['pause','resume','reset','finish','skip','expire'])}),
  z.object({type:z.literal('edit'),session:id,prior:id,notes:z.string().max(2000),actual:z.number().int().positive(),link:link.optional()}),
  z.object({type:z.literal('delete'),session:id,prior:id})
@@ -50,7 +52,7 @@ export const eventSchema=z.object({id,at:z.number().int().positive().safe(),expe
 export type Event=z.infer<typeof eventSchema>
 export type Command=Event['command']
 export type Span=[number,number]
-export type Run=Context & {id:string,mode:Mode,planned:number,start:number,since:number,spans:Span[]}
+export type Run=Context & {restore?:z.infer<typeof resumeSettings>,deep?:boolean,id:string,mode:Mode,planned:number,start:number,since:number,spans:Span[]}
 export type Session=Omit<Run,'since'> & {end:number,notes:string,version:string,edited:boolean}
 export type State={prefs:Settings,run:Run|null,token:string,phase:Mode,round:number,track:number,last:number,breaks?:Record<string,number>}
 export type Snapshot={state:State,rows:Session[],revision:number}
@@ -115,8 +117,10 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
   if(c.type==='start'){
    if(r)throw Error('Finish the current timer first.')
    if(state.track!==c.link.track)state.round=0
+   if(c.restore)state.prefs={...state.prefs,...c.restore,roomVersion:id}
    state.track=c.link.track;state.phase=c.mode
    state.run=launch(context(plan,c.link),c.mode,c.roomMinutes&&c.mode==='Focus'?{...state.prefs,focus:c.roomMinutes}:state.prefs,id,at)
+   if(c.deep)state.run.deep=true
   }else{
    if(!r)throw Error('No active timer.')
    const due=!!r.since&&at>=deadline(r)
@@ -145,7 +149,7 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
       if(rows.some(x=>x.id===r.id||x.start<end&&x.end>r.start))throw Error('This time has already been recorded.')
       const {since,...saved}=r
       void since
-      rows=[...rows,{...saved,spans,end,notes:'',edited:false,version:id}]
+      rows=[...rows,{...saved,restore:sessionSettings(state.prefs),spans,end,notes:'',edited:false,version:id}]
      }
      if(due&&r.mode==='Focus')state.round=(state.round+1)%(state.prefs.rounds??4)
      state.phase=r.mode==='Focus'&&(due||c.action==='skip')?(due&&!state.round?'Long break':'Short break'):'Focus'

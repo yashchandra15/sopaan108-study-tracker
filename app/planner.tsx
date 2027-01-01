@@ -1,4 +1,5 @@
 "use client"
+import dynamic from 'next/dynamic'
 import {Backlog,Recovery} from "./recovery-panel"
 import {GettingStarted} from './getting-started'
 import {SidebarSection,useDeviceFlag} from './sidebar'
@@ -10,7 +11,7 @@ import {unlock} from './focus/audio'
 import World,{type Destination} from './focus/world'
 import {planner} from './model'
 import {useFocus,storageKey,queuedPlan} from './focus/sync'
-import {pomodoro,emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
+import {context,linkOf,pomodoro,emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
 import {Analytics,details,taskMinutes} from './focus/stats'
 import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Settings,Plus,Clock3,ChevronLeft,ChevronRight,ChevronDown,Flame,Menu,X,Check,Ellipsis,Trash2,Timer,Search,Flag,NotebookPen,CheckCircle2,Sun,Sunset,Moon,Copy} from 'lucide-react'
@@ -27,9 +28,11 @@ import Brand from './brand'
 import {ManageGoals} from './manage-goals'
 import {SignOut} from './login/auth-form'
 import {mockSummary,pyqStatsSchema,kinds,blank,stamp,fmt,shift,week,duration,scheduled,order,priority,at,targetDateSchema,selectedGoal,goalItems,goalColor,selectPreparationGoal,addSubject,updatePreparationGoal,type UniversalPlan,type PreparationGoal,type Kind,type Item} from './model'
-const allRoutes=[...routes,'backlog']
-const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World",...sections,"Study backlog"]
-const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal,ClipboardList]
+const Reports=dynamic(()=>import('./reports').then(m=>m.Reports))
+const Notebook=dynamic(()=>import('./notebook').then(m=>m.Notebook))
+const allRoutes=[...routes,'backlog','weekly-report','readiness','heatmap','mistakes']
+const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World",...sections,"Study backlog","Weekly reports","Exam readiness","Study heatmap","Mistake notebook"]
+const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal,ClipboardList,ChartNoAxesColumn,Target,CalendarDays,NotebookPen]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
 const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
@@ -314,6 +317,16 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const tasks=items.filter(i=>scheduled(i)&&i.date===today).sort(order)
  const next=tasks.find(i=>!i.done)??queue.find(i=>i.date&&i.date<=today)??items.filter(i=>scheduled(i)&&!i.done&&i.date&&i.date<today).sort(order)[0]
  const run=focus.data.state.run
+ const last=focus.data.rows.filter(r=>r.track===track).sort((a,b)=>b.end-a.end).find(r=>{
+  try{context(plan,r);return true}catch{return false}
+ })
+ function resume(){
+  if(!last||run)return
+  const link=linkOf(last)
+  try{unlock()}catch{}
+  void focus.send({type:'start',link,mode:last.mode,restore:last.restore,deep:last.deep},focus.data.state.token)
+  openWorld(link,last.mode==='Stopwatch'?2:last.deep?1:0)
+ }
  return <div className="companion">
  <FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>
  <div className="pairing">
@@ -321,6 +334,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <section className="panel next"><div className="flexline"><b>{run?'Timer in progress':'Next task'}</b><small>{run?.group||next?.group} {next?.minutes&&!run?' · '+duration(next.minutes):''}</small></div>
  <h3>{run?.title||next?.title||'Ready for a focus session?'}</h3>
  <div className="flexline"><button className="btn primary" disabled={!focus.ready} onClick={()=>run?go(12):next?begin(next):launchFocus(emptyLink(track))}><Timer/>{run?'Open timer':'Start Focus'}</button>
+ {last&&!run&&<button className="link" title={last.title} onClick={resume}>Continue studying</button>}
  {next&&!run&&<button className="link" onClick={()=>show(next)}>View task</button>}
  <button className="link" onClick={()=>queue.length?begin(queue[0]):add('Revision',today)}>{queue.length?'Start revision':'Plan revision'}</button></div></section>
  </div>
@@ -380,7 +394,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <button className="navbtn" onClick={()=>{jump(today);requestAnimationFrame(()=>document.querySelector('.agenda')?.scrollIntoView())}}><CalendarDays/>Today’s plan</button>
  {navBtn(4)}{navBtn(1)}
  <button className="navbtn" onClick={()=>openWorld(emptyLink(track),3)}><ClipboardList/>Task manager</button>
- {navBtn(8)}{navBtn(19)}{supportsPYQ&&navBtn(6)}{navBtn(7)}{navBtn(3)}
+ {navBtn(8)}{navBtn(19)}{supportsPYQ&&navBtn(6)}{navBtn(7)}{navBtn(23)}{navBtn(3)}
  {exam&&<>{navBtn(10)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'&&navBtn(5)}
  <details className="subject-links"><summary>Subjects</summary>{subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}
  <button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add subject</button></details>
@@ -388,7 +402,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <SidebarSection owner={owner} title="Pomodoro World">
  {(['Focus Timer','Deep Work','Stopwatch','Study sessions','Focus Rooms','Sound Studio','Challenges','Study analytics','Focus history','Timer settings']).map((name,n)=><button key={name} title={name} className={'navbtn '+(page===12&&destination.tab===n?'active':'')} onClick={()=>openWorld(destination.link.track===track?destination.link:emptyLink(track),n)}><Timer/>{name}</button>)}
  </SidebarSection>
- <SidebarSection owner={owner} title="Progress">{navBtn(2)}{navBtn(9)}
+ <SidebarSection owner={owner} title="Progress">{navBtn(2)}{navBtn(22)}{navBtn(20)}{navBtn(21)}{navBtn(9)}
  <button className="navbtn" onClick={()=>{go(2);requestAnimationFrame(()=>document.getElementById('streaks')?.scrollIntoView())}}><Flame/>Streaks</button></SidebarSection>
  <SidebarSection owner={owner} title="Sopaan Community">{[13,14,15,16,17,18].map(navBtn)}</SidebarSection></nav>
  <div className="asidefoot">
@@ -407,7 +421,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
  <div className="actions">{page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
- {page===19?<Backlog key={track} plan={plan} today={today} saving={saving} save={save} show={show} begin={begin} toggle={toggle}/>:page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
+ {page===23?<Notebook key={track} plan={plan} today={today} saving={saving} save={save}/>:page>=20?<Reports key={track+'-'+page} {...report} page={page}/>:page===19?<Backlog key={track} plan={plan} today={today} saving={saving} save={save} show={show} begin={begin} toggle={toggle}/>:page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
  {page<=18&&<Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>

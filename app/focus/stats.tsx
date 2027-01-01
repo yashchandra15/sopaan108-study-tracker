@@ -1,4 +1,5 @@
 'use client'
+import dynamic from 'next/dynamic'
 import {useState} from 'react'
 import {Award} from 'lucide-react'
 import {quantity} from '../metrics'
@@ -6,6 +7,7 @@ import {syllabusCounts,duration,fmt,goalItems,monday,scheduled,selectedGoal,shif
 import {complete,dateOf,minute,percentage,projection,pieces,pomodoro,rewards,summary,total,type Session} from './core'
 import {type Focus} from './sync'
 import type {Actions} from './records'
+const Heatmap=dynamic(()=>import('../reports').then(m=>m.Heatmap))
 export type ReportProps={focus:Focus,plan:UniversalPlan,today:string}
 
 export function details({focus,plan,today}:ReportProps){
@@ -33,7 +35,7 @@ export function taskMinutes(i:Item,rows:Session[]){
 }
 export function Analytics(props:ReportProps){
  const {today}=props,{goal,items,stats,rows,target}=details(props)
- const [range,set]=useState('This week'),[start,from]=useState(monday(today)),[end,to]=useState(today),[year,choose]=useState(+today.slice(0,4))
+ const [range,set]=useState('This week'),[start,from]=useState(monday(today)),[end,to]=useState(today)
  const a=range==='Today'?today:range==='This week'?monday(today):range==='This month'?today.slice(0,7)+'-01':range==='This year'?today.slice(0,4)+'-01-01':start
  const b=range==='Custom'?end:today
  const inside=(d:string)=>!!a&&!!b&&d>=a&&d<=b&&d<=today
@@ -75,7 +77,7 @@ export function Analytics(props:ReportProps){
   periods.get(label)!.add(dateOf(s.start,props.plan.studyZone))
  }
  const slots=[...periods].sort((a,b)=>b[1].size-a[1].size)
- const first=year+'-01-01',cells=(Date.parse((year+1)+'-01-01')-Date.parse(first))/86400000
+
  const syllabus=syllabusCounts(props.plan),work=items.filter(i=>scheduled(i)&&i.kind!=='Topic')
  return <div className="fw fw-report">
  <section className="panel"><div className="fw-line"><h2>Study progress</h2><small>{goal.name} · {props.plan.studyZone||'Asia/Kolkata'}</small></div>
@@ -97,11 +99,7 @@ export function Analytics(props:ReportProps){
  {leading&&leading[0]!=='Unassigned'&&leading[1]>totalTime/2&&days.size>=2&&<p>{leading[0]} accounts for {percentage(leading[1],totalTime)}% of study time in this range.</p>}
  {last&&leading&&last[0]!=='Unassigned'&&last[1]<leading[1]/2&&days.size>=3&&<p>{last[0]} received the least recorded time among subjects studied in this range.</p>}</section>
  <div className="fw-pair"><Distribution data={subjects} title="By subject"/><Distribution data={topics} title="By topic"/></div>
- <section className="panel"><div className="fw-line"><h2>Study calendar</h2><select aria-label="Calendar year" value={year} onChange={e=>choose(+e.target.value)}>{[...new Set([+today.slice(0,4),...[...stats.days.keys()].map(d=>+d.slice(0,4)),year])].sort().map(y=><option key={y}>{y}</option>)}</select></div>
- <div className="fw-scroll"><div className="fw-heat">{Array.from({length:cells},(_,i)=>{
-  const d=shift(first,i),n=stats.days.get(d)||0,label=d+' · '+duration(n)
-  return <button key={d} title={label} aria-label={label} disabled={d>today} style={{gridRow:i?undefined:(new Date(first).getUTCDay()+6)%7+1,background:n?'var(--hot)':'var(--line)',opacity:n?.3+.7*Math.min(1,n/target):1}} onClick={()=>{set('Custom');from(d);to(d)}}/>
- })}</div></div><small>Monday to Sunday · darker cells indicate more time. Select a day to filter.</small></section>
+ <Heatmap {...props} filter={d=>{set('Custom');from(d);to(d)}}/>
  <section className="panel"><h2>Actual vs planned</h2>{!tasks.length&&<p>No tasks in this range.</p>}<div className="fw-list">{tasks.map(i=><div className="fw-line" key={i.id}><span>{i.title}</span><b>{duration(actual.get(i.id)||0)} / {duration(i.minutes)}</b></div>)}</div></section>
  </div>
 }

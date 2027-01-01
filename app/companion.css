@@ -41,3 +41,14 @@ aside nav .navbtn{min-height:39px;overflow-wrap:anywhere;text-align:left}
 aside .help p{line-height:1.5;font-size:.9rem}
 aside .asidefoot{flex-shrink:0}
 @media(max-width:960px){aside.open{width:min(90vw,310px)}aside nav .navbtn{min-height:44px}}
+.activity-calendar{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px;min-width:max-content;padding:5px}
+.activity-calendar button{width:16px;height:16px;border-radius:4px}
+.activity-calendar [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.heat0{background:var(--line)}.heat1{background:#ffdaa2}.heat2{background:#ffab61}.heat3{background:#ee6d22}.heat4{background:#af390c}
+@media(pointer:coarse){.activity-calendar button{width:24px;height:24px}}
+@media print{
+ body:has(.printable) :is(aside,.mobile,header,button,.fw-float,.toast){display:none!important}
+ body:has(.printable) main{margin:0}
+ .printable,.printable *{background:white!important;color:#222!important;box-shadow:none!important}
+ .printable .fw-values{display:grid;grid-template-columns:repeat(3,1fr)}
+}

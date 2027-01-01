@@ -66,3 +66,19 @@ test('backlog respects capacity, protects existing dates, completed tasks and la
  next.items[0].done=today
  assert.equal(recovery.moveTasks(next,r.moves,true).items[0].done,today)
 })
+const reporting=require('../app/reporting.ts')
+test('no attempts are missing evidence, never zero mocks',()=>{
+ const p=create('custom')
+ assert.equal(reporting.readiness(p,today).score,null)
+ p.items.push({...model.blank('Mock test',4,today,'mock'),title:'Exam',score:'45/60',done:today})
+ assert.equal(reporting.readiness(p,today).score,75)
+})
+test('report and heatmap agree with midnight split and ignore the future',()=>{
+ const p=create('custom'),start=Date.parse(today+'T18:00Z')
+ const rows=[{track:4,id:'timer',mode:'Focus',start,end:start+3000000,planned:3000000,spans:[[start,start+3000000]]}]
+ p.items=core.projection(rows,'2027-01-02')
+ assert.equal(reporting.activity(p,rows,today).size,1)
+ assert.equal(reporting.weekly(p,rows,today).n,30)
+ assert.equal(reporting.weekly(p,rows,'2027-01-02').n,50)
+ assert.deepEqual([0,15,60,200,310].map(reporting.intensity),[0,1,2,3,4])
+})

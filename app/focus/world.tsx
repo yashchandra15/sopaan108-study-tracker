@@ -42,7 +42,7 @@ function Float({focus,open,pipRef}:{focus:Focus,open:()=>void,pipRef:RefObject<W
 }
 function closeWindow(ref:RefObject<Window|null>){ref.current?.close()}
 type PiP=Window&{documentPictureInPicture?:{requestWindow:(o:{width:number,height:number})=>Promise<Window>}}
-function Clock({focus,mode,link,panel,pipRef}:{focus:Focus,mode:Mode,link:Link,panel:RefObject<HTMLDivElement|null>,pipRef:RefObject<Window|null>}){
+function Clock({focus,mode,link,panel,pipRef,deep}:{deep:boolean,focus:Focus,mode:Mode,link:Link,panel:RefObject<HTMLDivElement|null>,pipRef:RefObject<Window|null>}){
  const {run:r,round,prefs}=focus.data.state,n=useClock(r),planned=r?.planned??lengthFor(mode,prefs)
  const t=translate(prefs),cycles=prefs.rounds??4
  const text=digits(planned?planned-n:n,prefs.clockHours),progress=planned?n/planned:(n/minute)%1
@@ -51,7 +51,7 @@ function Clock({focus,mode,link,panel,pipRef}:{focus:Focus,mode:Mode,link:Link,p
  useEffect(()=>{const id=setTimeout(()=>setSupported('documentPictureInPicture' in window),0);return ()=>clearTimeout(id)},[])
  function toggle(){
   try{unlock()}catch{/* no audio */}
-  void focus.send(r?{type:'control',action:r.since?'pause':'resume'}:{type:'start',mode,link})
+  void focus.send(r?{type:'control',action:r.since?'pause':'resume'}:{type:'start',mode,link,deep})
  }
  function reset(){if(r&&(!isWork(mode)||confirm('Discard this session without saving time?')))void focus.send({type:'control',action:'reset'})}
  const fullscreen=async()=>{
@@ -163,10 +163,10 @@ export default function World(props:Props){
  const {tell,confirmed,ready}=focus
  const previous=useRef<string[]|null>(null)
  useEffect(()=>{
-  const earned=rewards(confirmed.rows.filter(r=>r.track===plan.activeGoalId),today).badges.filter(b=>b[2]).map(b=>b[0])
+  const earned=rewards(confirmed.rows.filter(r=>r.track===plan.activeGoalId),today,plan.streakMinutes,plan.studyZone).badges.filter(b=>b[2]).map(b=>b[0])
   if(previous.current&&confirmed.revision>1){const added=earned.filter(b=>!previous.current!.includes(b));if(added.length)tell('Achievement unlocked · '+added.join(' + '))}
   if(ready&&confirmed.revision>0)previous.current=earned
- },[confirmed,tell,ready,plan.activeGoalId,today])
+ },[confirmed,tell,ready,plan.activeGoalId,today,plan.streakMinutes,plan.studyZone])
  useEffect(()=>()=>{audio.current?.stop();closeWindow(pipRef)},[focus.owner,pipRef])
  useEffect(()=>{
   if(mute||mutedBreak){audio.current?.stop();return}
@@ -209,7 +209,7 @@ export default function World(props:Props){
  <div className="fw-roomname"><Mountain/>{photo.active?'My room':rooms[prefs.room]}</div>
  {mode!=='Stopwatch'?<div className="fw-phases">{modes.slice(0,3).map(m=><button key={m} disabled={!!run} aria-pressed={mode===m} onClick={()=>select(m)}>{t(m)}{m==='Focus'?' · '+stats.todayCycles:''}</button>)}</div>:<b>Stopwatch</b>}
  {run&&<b className="pw-running">{run.title}</b>}
- <Clock focus={focus} mode={mode} link={link} panel={panel} pipRef={pipRef}/>
+ <Clock deep={section===1} focus={focus} mode={mode} link={link} panel={panel} pipRef={pipRef}/>
  {prefs.quotes!==false&&!quiet&&<small className="pw-quote">{t(['One small step is enough to begin.','Give this task your next few minutes.','Take a breath. Begin again.'][stats.todayCycles%3])}</small>}
  {run&&prefs.zen!==false&&isWork(run.mode)&&!!run.since&&<button className="pw-reveal" onClick={()=>reveal(quiet?run.id:'')}>{t(quiet?'Show controls':'Hide controls')}</button>}
  <div className="fw-foot"><button onClick={()=>play()}>{mute?<VolumeX/>:<Volume2/>}{t(mute?'Play ambience':'Mute mix')}</button><RoomPicker focus={focus} photo={photo}/></div>

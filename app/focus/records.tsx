@@ -87,7 +87,7 @@ export function download(rows:Session[],format:'csv'|'json'){
 export function History(props:ReportProps&{small?:boolean}){
  const {plan,focus,small}=props,{rows}=details(props)
  const [q,search]=useState(''),[status,filter]=useState('All'),[day,set]=useState(''),[editing,edit]=useState(''),[selected,pick]=useState<Link>()
- const list=rows.filter(s=>(!day||dateOf(s.end)===day)&&(status==='All'||record(s).status===status)&&[s.title,s.group,s.topicName,s.notes,s.mode].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.end-a.end)
+ const list=rows.filter(s=>(!day||dateOf(s.end,plan.studyZone)===day)&&(status==='All'||record(s).status===status)&&[s.title,s.group,s.topicName,s.notes,s.mode].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.end-a.end)
  return <section className="panel"><h2>{translate(focus.data.state.prefs)(small?'Recent sessions':'Session history')}</h2>
  {!small&&<div className="fw-line"><input value={q} aria-label="Find session" placeholder="Search sessions" onChange={e=>search(e.target.value)}/><input aria-label="End date" type="date" value={day} onChange={e=>set(e.target.value)}/><select aria-label="Session status" value={status} onChange={e=>filter(e.target.value)}><option>All</option><option>Completed</option><option>Interrupted</option></select><button className="btn" disabled={!list.length} onClick={()=>download(list,'csv')}>CSV</button><button className="btn" disabled={!list.length} onClick={()=>download(list,'json')}>JSON</button></div>}
  {!list.length&&<p>{rows.length?'No sessions match.':'Saved focus sessions will appear here.'}</p>}

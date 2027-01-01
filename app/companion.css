@@ -34,3 +34,10 @@
 .companion .recovery p{margin:5px 0}
 .companion fieldset,.backlog-item{padding:12px 0;border:none;border-top:1px solid var(--line);margin-top:12px}
 .scroll-list{max-height:300px;overflow:auto}
+aside nav small,aside nav small:first-child{margin:12px 7px 6px}
+aside nav .nav-toggle{font-size:.82rem}
+aside nav .navbtn{min-height:39px;overflow-wrap:anywhere;text-align:left}
+.subject-links summary,.help summary{padding:10px;cursor:pointer}
+aside .help p{line-height:1.5;font-size:.9rem}
+aside .asidefoot{flex-shrink:0}
+@media(max-width:960px){aside.open{width:min(90vw,310px)}aside nav .navbtn{min-height:44px}}

@@ -1,5 +1,5 @@
 "use client"
-import {Recovery} from "./recovery-panel"
+import {Backlog,Recovery} from "./recovery-panel"
 import {GettingStarted} from './getting-started'
 import {SidebarSection,useDeviceFlag} from './sidebar'
 import Community from './community'
@@ -27,8 +27,9 @@ import Brand from './brand'
 import {ManageGoals} from './manage-goals'
 import {SignOut} from './login/auth-form'
 import {mockSummary,pyqStatsSchema,kinds,blank,stamp,fmt,shift,week,duration,scheduled,order,priority,at,targetDateSchema,selectedGoal,goalItems,goalColor,selectPreparationGoal,addSubject,updatePreparationGoal,type UniversalPlan,type PreparationGoal,type Kind,type Item} from './model'
-const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World",...sections]
-const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal]
+const allRoutes=[...routes,'backlog']
+const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World",...sections,"Study backlog"]
+const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal,ClipboardList]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
 const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
@@ -148,7 +149,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  useEffect(()=>{if(modal){if(!dialog.current?.open)dialog.current?.showModal();dialog.current?.scrollTo(0,0)}else dialog.current?.close()},[modal,edit?.id])
  useEffect(()=>{
   const route=()=>{
-   const community=routes.indexOf(location.hash.slice(1))
+   const community=allRoutes.indexOf(location.hash.slice(1))
    if(community>=0)setPage(13+community)
    else if(location.hash==='#habits')setPage(9)
    else if(sessionStorage.getItem('s108.circle-invitation'))setPage(14)
@@ -156,7 +157,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   }
   route();window.addEventListener('hashchange',route);return ()=>window.removeEventListener('hashchange',route)
  },[])
- function go(p:number,subject='All subjects'){if(p===9||page===9||p>=13||page>=13)history.replaceState(null,'',p===9?'#habits':p>=13?'#'+routes[p-13]:location.pathname+location.search);setPage(p);setMenu(false);setQuery('');setGroup(subject);setFilter('All');window.scrollTo(0,0)}
+ function go(p:number,subject='All subjects'){if(p===9||page===9||p>=13||page>=13)history.replaceState(null,'',p===9?'#habits':p>=13?'#'+allRoutes[p-13]:location.pathname+location.search);setPage(p);setMenu(false);setQuery('');setGroup(subject);setFilter('All');window.scrollTo(0,0)}
  function close(){setPrompt(false);setReviews([]);setModal('');setEdit(null);setError('');setRemove(false)}
  function show(i:Item){setError('');setReviews([]);setPrompt(false);setRemove(false);setEdit(i);setModal('item')}
  function add(kind:Kind=defaultKind,date=day,t=track){
@@ -280,7 +281,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  }
  function revise(i:Item){series(i)}
  function jump(d:string){setDay(d);go(0)}
- function navBtn(n:number){const Icon=icons[n];return <button key={n} className={'navbtn '+(page===n?'active':'')} onClick={()=>{if(n===12&&page===12)openWorld(emptyLink(track));else go(n)}}><Icon/>{n===4?(activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[n]}{n===8&&!!queue.filter(i=>i.date<=today).length&&<b>{queue.filter(i=>i.date<=today).length}</b>}</button>}
+ function navBtn(n:number){const Icon=icons[n];return <button key={n} title={nav[n]} aria-current={page===n?'page':undefined} className={'navbtn '+(page===n?'active':'')} onClick={()=>{if(n===12&&page===12)openWorld(emptyLink(track));else go(n)}}><Icon/>{n===4?(activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[n]}{n===8&&!!queue.filter(i=>i.date<=today).length&&<b>{queue.filter(i=>i.date<=today).length}</b>}</button>}
  function row(i:Item,context="list"){
  if(i.id.startsWith('focus:'))return <button key={i.id} className="row fw-log" onClick={()=>openWorld(emptyLink(track),8)}><Timer/><span>{i.title}</span><b>{duration(i.actual)}</b></button>
  const compact=context==='queue',daily=context==='daily',log=context==='log',checkable=!['Session','Note'].includes(i.kind)&&!log
@@ -344,7 +345,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {logged.map(i=>row(i,'log'))}{!logged.length&&<div className="empty">Complete a task or log a study session to see it here.</div>}
  {day<=today&&<button className="addrow" onClick={()=>add('Session')}><Plus/>Log session</button>}</section>
  {dailySummary}
- <section className="panel"><h2>Study streak</h2><div className="graphsum">{count} {count===1?'day':'days'}</div><p className="muted">Record study time each day to build your streak. Only timed activity counts. Days reset at midnight in {plan.studyZone||'Asia/Kolkata'}.</p></section></div>
+ <section id="streaks" className="panel"><h2>Study streak</h2><div className="graphsum">{count} {count===1?'day':'days'}</div><p className="muted">Record study time each day to build your streak. Only timed activity counts. Days reset at midnight in {plan.studyZone||'Asia/Kolkata'}.</p></section></div>
  <div className="stack">{bars}{balance}</div></div></>}
  function collection(){
  if(exam?.tools?.topicDetails&&(page===4||page===11))return <SyllabusWorkspace focus={begin} focusGroup={group=>launchFocus({...emptyLink(track),group})} key={track+':'+page+':'+group} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} subject={group} priorityOnly={page===11} show={show} toggle={toggle} add={()=>add('Topic')} revise={revise} log={i=>show({...blank('Session',track,today,newId()),title:'Study: '+i.title.slice(0,130),group:i.group,relatedTopicId:i.id})}/>
@@ -366,21 +367,37 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {!filtered.length&&<div className="empty">{all.length?'No matches. Try changing your filters.':'Nothing added yet.'}<button className="link" onClick={()=>add()}>Add {defaultKind.toLowerCase()}</button></div>}</section></>}
  const isLog=edit?.kind==='Session',isNote=edit?.kind==='Note',isGoal=edit?.kind==='Goal'
  const currentWeek=items.filter(i=>scheduled(i)&&days.includes(i.date))
- const addTitle=page===3?'Add goal':page===7?'Add mock':page===8?'Add revision':page===6?'Add PYQ':page>=4?'Add topic':'Add task'
+ const addTitle=page>=19?'Add task':page===3?'Add goal':page===7?'Add mock':page===8?'Add revision':page===6?'Add PYQ':page>=4?'Add topic':'Add task'
  const Mood=hour<6||hour>=20?Moon:hour>=17?Sunset:Sun
  return <div className="app">
  {menu&&<button className="shade" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
  <aside className={menu?'open':''}>
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
  <div className="goal-switch"><label htmlFor="active-goal">Preparation goal</label><select id="active-goal" value={track} disabled={saving} onChange={e=>{const next=selectPreparationGoal(plan,Number(e.target.value));save(next,'Goal switched',()=>go(0))}}>{plan.goals.filter(g=>!g.archived).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button className="link" onClick={()=>{setMenu(false);setModal('manage')}}>Manage goals</button></div>
- <nav><SidebarSection owner={owner} title="Workspace">{[0,12,9,1,2,3].map(navBtn)}</SidebarSection>
- <SidebarSection owner={owner} title="Sopaan Community">{[13,14,15,16,17,18].map(navBtn)}</SidebarSection>
- <SidebarSection owner={owner} title="Preparation">{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</SidebarSection></nav>
+ <nav aria-label="Study workspace">
+ {navBtn(0)}
+ <SidebarSection owner={owner} title="Study Planner">
+ <button className="navbtn" onClick={()=>{jump(today);requestAnimationFrame(()=>document.querySelector('.agenda')?.scrollIntoView())}}><CalendarDays/>Today’s plan</button>
+ {navBtn(4)}{navBtn(1)}
+ <button className="navbtn" onClick={()=>openWorld(emptyLink(track),3)}><ClipboardList/>Task manager</button>
+ {navBtn(8)}{navBtn(19)}{supportsPYQ&&navBtn(6)}{navBtn(7)}{navBtn(3)}
+ {exam&&<>{navBtn(10)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'&&navBtn(5)}
+ <details className="subject-links"><summary>Subjects</summary>{subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}
+ <button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add subject</button></details>
+ </SidebarSection>
+ <SidebarSection owner={owner} title="Pomodoro World">
+ {(['Focus Timer','Deep Work','Stopwatch','Study sessions','Focus Rooms','Sound Studio','Challenges','Study analytics','Focus history','Timer settings']).map((name,n)=><button key={name} title={name} className={'navbtn '+(page===12&&destination.tab===n?'active':'')} onClick={()=>openWorld(destination.link.track===track?destination.link:emptyLink(track),n)}><Timer/>{name}</button>)}
+ </SidebarSection>
+ <SidebarSection owner={owner} title="Progress">{navBtn(2)}{navBtn(9)}
+ <button className="navbtn" onClick={()=>{go(2);requestAnimationFrame(()=>document.getElementById('streaks')?.scrollIntoView())}}><Flame/>Streaks</button></SidebarSection>
+ <SidebarSection owner={owner} title="Sopaan Community">{[13,14,15,16,17,18].map(navBtn)}</SidebarSection></nav>
  <div className="asidefoot">
+ <details className="help"><summary>Help & support</summary><p>Choose a goal, add tasks and use Start Focus to log time. Mark finished topics separately. Open Settings to change your study day or profile.</p><a href="/privacy">Privacy & contact</a></details>
+ <SignOut disabled={saving}/>
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>
  <div className="dots">{week(today).map(d=><span key={d} className={d<=today&&studyStats.dates.has(d)?'hit':d===today?'now':''}>{dayName(d)[0]}</span>)}</div></button>
- <button className="profile" onClick={()=>{setMenu(false);setModal('settings')}}><span className="avatar">{plan.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span><b>{plan.name}</b><small>{activeGoal.name}</small></span><Settings/></button></div></aside>
+ <button className="profile" title="Profile and settings" onClick={()=>{setMenu(false);setModal('settings')}}><span className="avatar">{plan.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span><b>{plan.name}</b><small>{activeGoal.name}</small></span><Settings/></button></div></aside>
  <main><div className="inner">
  <div className="mobile"><button className="icon" aria-label="Menu" onClick={()=>setMenu(true)}><Menu/></button><Brand onHome={()=>go(0)}/><div className="mobile-tools"><button className="mobilecount" aria-label="Study streak" onClick={()=>go(2)}><Flame fill="#ff8c44"/>{count}</button><ThemeToggle/></div></div>
  {offline&&<div className="panel fw-line" role="status">{offline}{conflict&&<><button className="link" onClick={()=>{
@@ -389,9 +406,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {page===9?<Habits plan={plan} today={today} saving={saving} save={save} error={error}/>:<>
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
- <div className="actions">{page>=13?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>page===0?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
- {page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- <Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
+ <div className="actions">{page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
+ {page===19?<Backlog key={track} plan={plan} today={today} saving={saving} save={save} show={show} begin={begin} toggle={toggle}/>:page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
+ {page<=18&&<Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}

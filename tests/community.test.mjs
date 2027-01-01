@@ -123,3 +123,21 @@ test('small boards skip the podium and distinguish a solo viewer from a single p
  assert.match(view([self,other,third]),/sc-podium/)
  assert.match(view([],null),/Invite a buddy/)
 })
+
+test('circle reporting and exit decisions use ownership, active count and eligible successors',()=>{
+ const {leaveOptions}=require('../app/community/circles.tsx')
+ const c={name:'Circle',id:circle,role:'admin',members:1,hours:10,private:true,photo:''}
+ const room={role:'admin',members:[{...mine,role:'admin'}],posts:[],challenges:[]}
+ const card=role=>render(Circles,{ctx:{circle:{...c,role},data:{room:{...room,role},board,circles:[{...c,role}],hidden:[],friends:[]}},code:'',query:''})
+ assert.doesNotMatch(card('admin'),/>Report</)
+ assert.match(card('member'),/>Report</)
+ assert.match(card('admin'),/Leave circle/)
+ assert.equal(leaveOptions(c,room).action,'delete')
+ const full={...c,members:2}
+ assert.deepEqual(leaveOptions(full,room),{action:'transfer',choices:[]})
+ const person={handle:'reader',role:'moderator'}
+ const members=[...room.members,person,{handle:'former',role:'banned'}]
+ assert.deepEqual(leaveOptions(full,{...room,members}),{action:'transfer',choices:[person]})
+ assert.equal(leaveOptions(full,{...room,members:[...members,{role:'admin'}]}).action,'leave')
+ assert.equal(leaveOptions(c,{...room,role:'member'}).action,'leave')
+})

@@ -4,7 +4,7 @@ import {Copy,Lock,Globe2} from 'lucide-react'
 import {Avatar,Identity,Photo,Report,time,when} from './common'
 import {Activity,InviteBuddy,RankTable} from './board'
 import {Meter} from '../focus/stats'
-import type {Circle,Context,Person} from './model'
+import type {Circle,Context,Person,Room} from './model'
 
 function Editor({ctx,circle}:{ctx:Context,circle?:Circle}){
  return <details className="sc-fold"><summary>{circle?'Edit circle & weekly target':'Create a Study Circle'}</summary>
@@ -38,6 +38,42 @@ function Invitation({ctx,c}:{ctx:Context,c:Circle}){
  <button className="link" onClick={()=>{if(confirm('Replace the code and invalidate old links?'))void ctx.change({op:'rotate',circle:c.id})}}>Rotate code</button></div>
  <small>{message||'Links and codes expire in 30 days. Share only with intended members.'}</small></div>
 }
+// An admin can be the only visible member without being the only member.
+// Use the server count for that decision and offer only visible successors.
+export function leaveOptions(circle:Circle,room:Room){
+ const others=room.members.filter(m=>!m.mine)
+ if(room.role!=='admin'||others.some(m=>m.role==='admin'))return {action:'leave' as const}
+ if(circle.members===1)return {action:'delete' as const}
+ return {action:'transfer' as const,choices:others.filter(m=>m.role==='member'||m.role==='moderator')}
+}
+function LeaveCircle({ctx,c}:{ctx:Context,c:Circle}){
+ const [open,setOpen]=useState(false)
+ const options=leaveOptions(c,ctx.data.room!)
+ if(!open)return <button disabled={ctx.busy} className="link" onClick={()=>setOpen(true)}>Leave circle</button>
+ const cancel=<button type="button" className="btn" disabled={ctx.busy} onClick={()=>setOpen(false)}>Cancel</button>
+ if(options.action==='transfer')return <form key="transfer" className="sc-tile" onSubmit={async e=>{
+  e.preventDefault()
+  const handle=String(new FormData(e.currentTarget).get('successor')||'')
+  if(!options.choices.some(m=>m.handle===handle))return
+  if(!confirm('Make @'+handle+' the admin of '+c.name+'? You will become a member and can then leave.'))return
+  if(await ctx.change({op:'transfer',circle:c.id,handle}))setOpen(false)
+ }}>
+  <b>You’re the only admin of {c.name}.</b>
+  {options.choices.length?<><p>Transfer administration first. Once the new admin is confirmed, choose Leave circle again to leave as a member.</p>
+   <label>New admin<select required name="successor" defaultValue="">
+    <option disabled value="">Choose a member</option>
+    {options.choices.map(m=><option key={m.handle} value={m.handle}>@{m.handle} · {m.role}</option>)}
+   </select></label>
+   <div className="fw-line">{cancel}<button disabled={ctx.busy} className="btn primary">Transfer admin</button></div></>:
+  <><p>There are other members, but no eligible successor is visible. Refresh the circle or invite another member before leaving.</p>{cancel}</>}
+ </form>
+ const solo=options.action==='delete'
+ return <div className="sc-tile" role="group" aria-label="Confirm leaving circle" key={options.action}>
+  <b>{solo?'Delete '+c.name+'?':'Leave '+c.name+'?'}</b>
+  <p>{solo?'You’re the only member. Leaving permanently deletes this circle, its announcements, challenges and invite links. Your personal study history stays intact.':'You will lose access to this circle and its focus room.'}</p>
+  <div className="fw-line">{cancel}<button className="btn danger" disabled={ctx.busy} onClick={()=>ctx.change({op:'leave',circle:c.id})}>{solo?'Delete circle and leave':'Confirm leave'}</button></div>
+ </div>
+}
 function Management({ctx,c}:{ctx:Context,c:Circle}){
  const room=ctx.data.room!,admin=room.role==='admin',mod=admin||room.role==='moderator'
  const act=(op:string,handle?:string)=>ctx.change({op,circle:c.id,handle})
@@ -48,9 +84,9 @@ function Management({ctx,c}:{ctx:Context,c:Circle}){
  {admin&&<Editor ctx={ctx} circle={c}/>}
  {mod&&<Invitation ctx={ctx} c={c}/>}
  <div className="fw-line"><button className="btn" onClick={()=>act('mute')}>{c.muted?'Unmute':'Mute'} announcements</button>
- <Report change={ctx.change} circle={c.id}/>
+ {!admin&&<Report change={ctx.change} circle={c.id}/>}
  {!admin&&<button className="link" onClick={()=>{if(confirm('Leave and hide this circle?'))void act('hide')}}>Block circle</button>}
- <button className="link" onClick={()=>{if(confirm(c.members===1?'Leave and close this last-member circle?':'Leave this circle?'))void act('leave')}}>Leave circle</button></div></section>
+ <LeaveCircle key={room.role} ctx={ctx} c={c}/></div></section>
  <div className="fw-pair"><section className="panel"><h2>Announcements</h2>
  {mod&&<form className="fw-stack" onSubmit={async e=>{
   e.preventDefault();const f=e.currentTarget

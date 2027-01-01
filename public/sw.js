@@ -32,7 +32,7 @@ self.addEventListener('fetch',e=>{
  if(url.origin!==location.origin||req.method!=='GET')return
  if(req.mode==='navigate'&&!url.search&&['/','/timer','/study-timer','/aesthetic-timer','/20-minute-timer','/25-minute-timer','/pomofocus-alternative','/stopwatch'].includes(path)){
   e.respondWith(fetch(req).catch(async()=>path!=='/'&&await caches.match('/timer')||caches.match('/offline.html')))
- }else if(basics.includes(path)||/^\/focus\/(room\d+\.svg|[a-z]+\.mp3)$/.test(path)||path.startsWith('/_next/static/')){
+ }else if(basics.includes(path)||/^\/focus\/(room\d+(?:\.svg|(?:-sm)?\.webp)|[a-z]+\.mp3)$/.test(path)||path.startsWith('/_next/static/')){
   e.respondWith(asset(req))
  }
 })

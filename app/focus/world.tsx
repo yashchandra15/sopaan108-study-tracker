@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState,type RefObject} from 'react'
 import {Timer,Brain,Watch,ListChecks,Mountain,SlidersHorizontal,Trophy,ChartColumn,History as Past,Settings2,Maximize,Minimize,PictureInPicture2,RotateCcw,SkipForward,Play,Pause,Volume2,VolumeX,Eye,EyeOff,Check} from 'lucide-react'
 import {appearance,AppearancePanel,Effects,MoreSettings,Range,useReminders} from './customize'
+import {catalogue} from './rooms'
+import {Gallery,RoomBackdrop,RoomPicker,usePhoto} from './gallery'
 import {Media} from './media'
 import {Backup,Diagnostics} from './backup'
 import {translate} from './locale'
@@ -17,8 +19,6 @@ const icons=[Timer,Brain,Watch,ListChecks,Mountain,SlidersHorizontal,Trophy,Char
 const preset=[['Quick Focus',15,5],['Classic Pomodoro',25,5],['Extended Focus',50,10],['Deep Work',90,15]] as const
 export type Destination={link:Link,tab:number}
 type Props=ReportProps&Actions&{visible:boolean,destination:Destination,together?:()=>void}
-const roomSound=[3,9,1,3,7,2,5,4,11,0,4,3,11,1]
-const src=(k:number)=>'url(/focus/room'+k+'.svg)'
 function digits(ms:number,hours=false){
  const sec=Math.ceil(ms/1000)
  return (hours?[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60]:[Math.floor(sec/60),sec%60]).map(n=>String(n).padStart(2,'0')).join(':')
@@ -122,7 +122,7 @@ function Options({focus}:{focus:Focus}){
  <p>Space starts or pauses. R resets. F toggles fullscreen. Shortcuts work on the timer outside form controls.</p><p>After {prefs.rounds??4} completed rounds, take a long break. Sleeping devices can delay alerts. If more than 15 seconds have passed, start the next interval manually.</p></section>
 }
 function Studio({prefs,change,mute,play}:{prefs:Settings,change:(p:Partial<Settings>)=>void,mute:boolean,play:(ensureDefault?:boolean)=>void}){
- return <section className="panel"><div className="fw-line"><h2>Sound Studio</h2><button className="btn" onClick={()=>play()}>{mute?<Volume2/>:<VolumeX/>}{mute?'Play mix':'Mute all'}</button></div>
+ return <section className="panel"><div className="fw-line"><h2>Sound Studio</h2><button className="link" onClick={()=>change({volumes:sounds.map((_,i)=>i===catalogue[prefs.room].sound?32:0)})}>Load room mix · {sounds[catalogue[prefs.room].sound]}</button><button className="btn" onClick={()=>play()}>{mute?<Volume2/>:<VolumeX/>}{mute?'Play mix':'Mute all'}</button></div>
  <div className="fw-pair"><label>Lo-fi station<select value={prefs.station??'Midnight'} onChange={e=>change({station:e.target.value as Settings['station']})}><option>Midnight</option><option>Terrace</option></select></label><Range prefs={prefs} change={change} title="Master volume" name="master" base={100}/></div>
  <p>Layer sounds with the sliders. Use headphones for binaural tones.</p><div className="fw-pair">
  {sounds.map((s,k)=><label key={s} className="fw-volume">{s} · {prefs.volumes[k]}%<input type="range" value={prefs.volumes[k]} onChange={e=>{
@@ -138,18 +138,15 @@ export default function World(props:Props){
  const {focus,visible,destination,plan,today}=props,{state}=focus.data,{run,prefs}=state
  const {goal,target,stats,items}=details(props)
  const t=translate(prefs)
- const [revealed,reveal]=useState(''),[drawer,show]=useState(false),[night,dim]=useState(false)
+ const [revealed,reveal]=useState(''),[drawer,show]=useState(false)
  const quiet=!!run&&isWork(run.mode)&&!!run.since&&prefs.zen!==false&&revealed!==run.id
  const mutedBreak=!!run&&!isWork(run.mode)&&!!prefs.pauseBreak
  useReminders(focus,items,today,target-stats.today,goal.id)
- useEffect(()=>{
-  const update=()=>{const hour=new Date(Date.now()+19800000).getUTCHours();dim(hour<6||hour>=18)}
-  update();const id=setInterval(update,60000);return ()=>clearInterval(id)
- },[])
  const [section,choose]=useState(destination.tab),[selection,pick]=useState(destination.link)
- const [chosen,setPhase]=useState<{mode:Mode|null,token:string}>({mode:null,token:state.token}),[mute,silence]=useState(true),[custom,background]=useState('')
+ const [chosen,setPhase]=useState<{mode:Mode|null,token:string}>({mode:null,token:state.token}),[mute,silence]=useState(true)
  const audio=useRef<ReturnType<typeof mixer>|null>(null),panel=useRef<HTMLDivElement>(null),pipRef=useRef<Window|null>(null)
- const imageKey='s108.room.'+focus.owner
+ const photo=usePhoto(focus)
+ const lastTimer=useRef(destination.tab<3?destination.tab:0)
  const link=run?linkOf(run):selection
  const {task,topic,group,track}=link
  useEffect(()=>{
@@ -169,10 +166,7 @@ export default function World(props:Props){
   if(previous.current&&confirmed.revision>1){const added=earned.filter(b=>!previous.current!.includes(b));if(added.length)tell('Achievement unlocked · '+added.join(' + '))}
   if(ready&&confirmed.revision>0)previous.current=earned
  },[confirmed,tell,ready,plan.activeGoalId,today])
- useEffect(()=>{
-  const id=setTimeout(()=>background(localStorage.getItem(imageKey)||''),0)
-  return ()=>{clearTimeout(id);audio.current?.stop();closeWindow(pipRef)}
- },[imageKey,pipRef])
+ useEffect(()=>()=>{audio.current?.stop();closeWindow(pipRef)},[focus.owner,pipRef])
  useEffect(()=>{
   if(mute||mutedBreak){audio.current?.stop();return}
   audio.current??=mixer()
@@ -181,15 +175,12 @@ export default function World(props:Props){
  function play(ensureDefault=true){
   if(mute){
    try{unlock()}catch{return focus.tell('Audio is unavailable in this browser.')}
-   if(ensureDefault&&!prefs.volumes.some(Boolean))change({volumes:sounds.map((_,i)=>i===roomSound[prefs.room]?32:0)})
+   if(ensureDefault&&!prefs.volumes.some(Boolean))change({volumes:sounds.map((_,i)=>i===catalogue[prefs.room].sound?32:0)})
   }
   silence(!mute)
  }
- function room(k:number){
-  background('');localStorage.removeItem(imageKey)
-  change({room:k,volumes:sounds.map((_,i)=>i===roomSound[k]?32:0)})
- }
  function tab(k:number){
+  if(section<3)lastTimer.current=section
   if(run&&k<3&&(k===1&&run.planned!==90*minute||(k===2)!==(run.mode==='Stopwatch')))return focus.tell('Finish or reset the current timer first.')
   if(!run&&k===1){change({focus:90,short:15});select('Focus')}
   else if(k<3)select(k===2?'Stopwatch':null)
@@ -212,15 +203,15 @@ export default function World(props:Props){
  {!focus.ready?<p>{focus.status}</p>:timer?<div className="fw-layout">
  <div className="fw-stack">
  <div ref={panel} className={'fw-scene '+(prefs.motion&&!prefs.lite?'fw-motion':'')}>
- <div className="fw-art" style={{backgroundImage:custom?'url('+custom+')':src(prefs.room),opacity:(prefs.opacity??100)/100,filter:'blur('+(prefs.blur??0)*.16+'px) brightness('+((prefs.brightness??70)/70*(prefs.daylight&&night?.68:1))+')'}}/>
+ <RoomBackdrop prefs={prefs} custom={photo.active}/>
  <Effects prefs={prefs}/>
- <div className="fw-roomname"><Mountain/>{custom?'My room':rooms[prefs.room]}</div>
+ <div className="fw-roomname"><Mountain/>{photo.active?'My room':rooms[prefs.room]}</div>
  {mode!=='Stopwatch'?<div className="fw-phases">{modes.slice(0,3).map(m=><button key={m} disabled={!!run} aria-pressed={mode===m} onClick={()=>select(m)}>{t(m)}{m==='Focus'?' · '+stats.todayCycles:''}</button>)}</div>:<b>Stopwatch</b>}
  {run&&<b className="pw-running">{run.title}</b>}
  <Clock focus={focus} mode={mode} link={link} panel={panel} pipRef={pipRef}/>
  {prefs.quotes!==false&&!quiet&&<small className="pw-quote">{t(['One small step is enough to begin.','Give this task your next few minutes.','Take a breath. Begin again.'][stats.todayCycles%3])}</small>}
  {run&&prefs.zen!==false&&isWork(run.mode)&&!!run.since&&<button className="pw-reveal" onClick={()=>reveal(quiet?run.id:'')}>{t(quiet?'Show controls':'Hide controls')}</button>}
- <div className="fw-foot"><button onClick={()=>play()}>{mute?<VolumeX/>:<Volume2/>}{t(mute?'Play ambience':'Mute mix')}</button><button onClick={()=>tab(4)}>{t('Change room')}</button></div>
+ <div className="fw-foot"><button onClick={()=>play()}>{mute?<VolumeX/>:<Volume2/>}{t(mute?'Play ambience':'Mute mix')}</button><RoomPicker focus={focus} photo={photo}/></div>
  </div>
  <div className="pw-options"><button className="btn" aria-expanded={drawer} onClick={()=>show(!drawer)}><SlidersHorizontal/>{t('Sound Studio')}</button><AppearancePanel prefs={prefs} change={change}/></div>
  {drawer&&<Studio prefs={prefs} change={change} mute={mute} play={play}/>}
@@ -234,15 +225,9 @@ export default function World(props:Props){
  <section className="panel"><div className="fw-line"><h2>{t('Today’s focus')}</h2><button className="link" onClick={()=>tab(7)}>{t('Analytics')}</button></div><Grid values={{Pomodoros:stats.todayCycles,'Study time':duration(stats.today)}}/><Meter name={t('Daily goal')} value={stats.today} max={target}/></section>
  <details className="pw-drawer" open><summary>{t('Focus Tasks')}</summary><Tasks {...props} open={open} link={link} small/><button className="link" onClick={()=>tab(3)}>{t('Manage focus tasks')}</button></details>
  <History {...props} small/></div>
- </div>:section===3?<Tasks {...props} link={selection} open={open}/>:section===4?<section className="panel"><h2>Focus Rooms</h2><p>Choosing a room loads its matching sound mix. Audio stays muted until you play it.</p>
- <AppearancePanel prefs={prefs} change={change}/>
- {custom&&<button className="btn" onClick={()=>{background('');localStorage.removeItem(imageKey)}}>Remove my photo</button>}
- <div className="fw-rooms">{rooms.map((name,k)=>({name,k,star:prefs.favouriteRooms?.includes(k)})).sort((a,b)=>Number(!!b.star)-Number(!!a.star)).map(({name,k,star})=><div key={name}><button aria-pressed={prefs.room===k&&!custom} style={{backgroundImage:src(k)}} onClick={()=>{room(k);choose(0)}}><b>{name}</b></button><button className="pw-star" aria-pressed={!!star} aria-label={'Favourite '+name} onClick={()=>change({favouriteRooms:star?prefs.favouriteRooms?.filter(i=>i!==k):[...prefs.favouriteRooms||[],k]})}>{star?'★':'☆'}</button></div>)}</div>
- <label>Use your own background on this device (JPEG, WebP or PNG, up to 1 MB)<input type="file" accept="image/png,image/webp,image/jpeg" onChange={e=>{
- const file=e.target.files?.[0];if(!file)return
- if(file.size>1000000||!['image/jpeg','image/png','image/webp'].includes(file.type))return focus.tell('Choose a supported image up to 1 MB.')
- const reader=new FileReader();reader.onload=()=>{try{localStorage.setItem(imageKey,String(reader.result));background(String(reader.result));choose(0)}catch{focus.tell('Storage full. Try a smaller image.')}};reader.readAsDataURL(file)
- }}/></label></section>:section===5?<Studio prefs={prefs} change={change} mute={mute} play={play}/>:section===6?<Challenges {...props}/>:section===7?<Analytics {...props}/>:section===8?<History {...props}/>:<><Options focus={focus}/><Backup key={goal.id} {...props}/></>}
+ </div>:section===3?<Tasks {...props} link={selection} open={open}/>:section===4?<section className="panel"><h2>Focus Rooms</h2>
+ <Gallery focus={focus} photo={photo} close={()=>choose(run?.mode==='Stopwatch'?2:lastTimer.current)}/>
+ </section>:section===5?<Studio prefs={prefs} change={change} mute={mute} play={play}/>:section===6?<Challenges {...props}/>:section===7?<Analytics {...props}/>:section===8?<History {...props}/>:<><Options focus={focus}/><Backup key={goal.id} {...props}/></>}
  </div>}
  <Diagnostics owner={focus.owner} visible={visible&&section===9}/>
  <Media focus={focus} visible={visible&&section===5} paused={mutedBreak}/>

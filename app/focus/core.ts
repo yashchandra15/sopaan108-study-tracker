@@ -1,10 +1,12 @@
+import {catalogue,originalRoom} from './rooms'
 import {z} from 'zod'
 import {blank, scheduled, shift, stamp, monday, type UniversalPlan,type Item} from '../model'
 
 export const minute=60000
 export const modes=['Focus','Short break','Long break','Stopwatch'] as const
 export type Mode=typeof modes[number]
-export const rooms=['Japanese Zen Garden','Cozy Library','Rainy Night','Mountain Retreat','Space Station','Cyberpunk City','Forest Cabin','Beach Sunset','Himalayan Meditation Room','Minimal Workspace','Cloud Sea','Summit Trail','Misty Castle','Window Seat']
+export const rooms=catalogue.map(room=>room.name)
+const roomId=z.number().int().min(0).max(catalogue.length-1)
 export const sounds=['Lo-fi','Rain','Thunderstorm','Forest','Ocean','Fireplace','White noise','Brown noise','Pink noise','Library','Cafeteria','Meditation','Binaural 6 Hz','Binaural 10 Hz']
 const mix=z.array(z.number().int().min(0).max(100)).length(sounds.length)
 const minutes=z.number().int().min(1).max(240)
@@ -15,14 +17,15 @@ export const preferences=z.object({
  rounds:z.number().int().min(1).max(12).optional(),zen:opt,quotes:opt,clockHours:opt,shortcuts:opt,
  accent:z.number().int().min(0).max(8).optional(),effect:z.enum(effects).optional(),intensity:percent.optional(),speed:percent.optional(),
  brightness:percent.optional(),opacity:percent.optional(),blur:percent.optional(),size:percent.optional(),position:z.enum(['Left','Center','Right']).optional(),daylight:opt,
- favouriteRooms:z.array(z.number().int().min(0).max(13)).max(14).optional(),
+ favouriteRooms:z.array(roomId).max(catalogue.length).optional(),
+ defaultRoom:roomId.nullable().optional(),overlay:percent.optional(),roomVersion:z.string().uuid().optional(),
  language:z.enum(['en','hi','ca']).optional(),master:percent.optional(),alarmLevel:percent.optional(),
  tone:z.enum(['Chime','Glass','Soft']).optional(),pauseBreak:opt,fade:opt,station:z.enum(['Midnight','Terrace']).optional(),
  breakReminder:opt,targetReminder:opt,studyReminder:opt,
  weeklyFreeze:z.array(z.number().int().nonnegative()).max(100).optional(),
  challenges:z.array(z.object({id:z.string().uuid(),track:z.number().int().nonnegative(),name:z.string().trim().min(1).max(70),start:z.string().date(),end:z.string().date(),minutes:z.number().int().min(1).max(525600)}).refine(x=>x.end>=x.start)).max(100).optional(),
  focus:minutes,short:minutes,long:minutes,autoFocus:z.boolean(),autoBreak:z.boolean(),bell:z.boolean(),notify:z.boolean(),
- room:z.number().int().min(0).max(13),motion:z.boolean(),lite:z.boolean(),hide:z.boolean(),
+ room:roomId,motion:z.boolean(),lite:z.boolean(),hide:z.boolean(),
  volumes:mix, mixes:z.array(z.object({name:z.string().trim().min(1).max(40),volumes:mix})).max(12),
  targets:z.record(z.string().regex(/^\d+$/),z.object({month:z.number().int().min(1).max(744),freeze:z.number().int().min(0).max(5)}))
 })
@@ -34,6 +37,7 @@ type Context=Link & {title:string,topicName:string,kind:string}
 export const emptyLink=(track:number):Link=>({track,group:'',topic:'',task:''})
 const id=z.string().uuid()
 const command=z.discriminatedUnion('type',[
+ z.object({type:z.literal('favourite'),room:roomId,value:z.boolean()}),
  z.object({type:z.literal('settings'),patch:preferences.partial()}),
  z.object({type:z.literal('start'),mode:z.enum(modes),link,roomMinutes:z.literal(25).optional()}),
  z.object({type:z.literal('control'),action:z.enum(['pause','resume','reset','finish','skip','expire'])}),
@@ -49,7 +53,7 @@ export type Session=Omit<Run,'since'> & {end:number,notes:string,version:string,
 export type State={prefs:Settings,run:Run|null,token:string,phase:Mode,round:number,track:number,last:number,breaks?:Record<string,number>}
 export type Snapshot={state:State,rows:Session[],revision:number}
 export const initial=():Snapshot=>({rows:[],revision:0,state:{run:null,token:'',phase:'Focus',round:0,last:0,track:-1,prefs:{
- focus:25,short:5,long:15,autoFocus:false,autoBreak:false,bell:true,notify:false,room:3,motion:true,lite:false,hide:false,
+ focus:25,short:5,long:15,autoFocus:false,autoBreak:false,bell:true,notify:false,room:originalRoom,motion:true,lite:false,hide:false,
  volumes:sounds.map(()=>0),mixes:[],targets:{}
 }}})
 export const total=(spans:Span[])=>spans.reduce((n,[a,b])=>n+b-a,0)
@@ -84,9 +88,15 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
  const {command:c,at,id}=e
  const state={...s.state},r=state.run
  let rows=s.rows
- if(c.type==='settings'){
+ if(c.type==='favourite'){
+  // Replay individual changes against the latest synchronized list.
+  const favourites=new Set(state.prefs.favouriteRooms)
+  if(c.value)favourites.add(c.room)
+  else favourites.delete(c.room)
+  state.prefs={...state.prefs,favouriteRooms:[...favourites]}
+ }else if(c.type==='settings'){
   if(r&&c.patch.rounds!==undefined&&c.patch.rounds!==(state.prefs.rounds??4))throw Error('Change the cycle length after this interval.')
-  state.prefs={...state.prefs,...c.patch}
+  state.prefs={...state.prefs,...c.patch,...(c.patch.room!==undefined?{roomVersion:id}:{})}
   state.round%=state.prefs.rounds??4
  }else if(c.type==='delete'||c.type==='edit'){
   const old=rows.find(x=>x.id===c.session)
@@ -144,6 +154,10 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
     }
    }
   }
+ }
+ // Leave an active or automatically chained timer alone. Restore the pinned room when idle.
+ if(r&&!state.run&&state.prefs.defaultRoom!=null){
+  state.prefs={...state.prefs,room:state.prefs.defaultRoom,roomVersion:id}
  }
  return {rows,state,revision:s.revision+1}
 }

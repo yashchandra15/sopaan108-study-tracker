@@ -85,6 +85,11 @@ test('all six community destinations render without leaking private account or p
  const c={name:'Test circle',photo:'',id:circle,role:'admin',members:1,hours:10,private:true}
  const data={entry:{goal:4,ranked:true,pool:circle,variant:'cse'},profile:{...profile,display_name:'Student'},board,circles:[c],friends:[],blocked:[],students:[],hidden:[],updates:[],room:{members:[],role:'admin',challenges:[],posts:[]},now:Date.now(),buddiesOnline:0}
  const ctx={data,circle:c,change:()=>{},go:()=>{},select:()=>{}}
+ const snapshot=initial()
+ snapshot.state.prefs.room=22
+ const live=render(Live,{ctx,focus:{data:snapshot,ready:true},offset:0})
+ assert.match(live,/room22\.webp/)
+ assert.match(live,/Change room/)
  assert.equal(sections.length,6)
  for(const [C,p,expected] of [[Overview,ctx,'Exam Rank Board'],[Ranking,{ctx,filters:defaults},'Compare with'],[Challenges,ctx,'Weekly focus challenges'],[Circles,{ctx,code:'',query:''},'Join by code'],[Buddies,{ctx,query:''},'Find study buddies'],[Live,{ctx,focus:{data:initial()},offset:0},'Synchronized'],[Widget,{data},'Buddies focusing'],[ProfileEditor,{data:{profile:null,entry:null},goal:plan.goals[0]},'Join Sopaan Community']]){
   const html=render(C,p)

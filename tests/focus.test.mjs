@@ -167,6 +167,16 @@ test('owner checks, conditional writes and idempotent retries through the authen
  assert.equal((await write(2,remove)).status,200)
  assert.equal(await (await write(1,finish)).json(),'duplicate')
  assert.equal((await (await read()).json()).rows.length,0)
+ const setting={...event(snapshot,0,cmd('settings',{patch:{room:22,defaultRoom:14,overlay:30}})),at:Date.now()}
+ const favourite={...event(snapshot,0,cmd('favourite',{room:22,value:true})),at:Date.now()}
+ assert.equal((await write(3,setting)).status,200)
+ assert.equal((await write(4,favourite)).status,200)
+ assert.equal(await (await write(4,favourite)).json(),'duplicate')
+ const saved=(await (await read()).json()).state.prefs
+ assert.deepEqual([saved.room,saved.defaultRoom,saved.overlay,saved.favouriteRooms],[22,14,30,[22]])
+ user={id:stranger}
+ assert.equal((await read()).status,403)
+ assert.equal((await write(5,setting)).status,403)
 })
 test('a new, non-overlapping offline run can follow an earlier completed run on another device',()=>{
  const pending=event(initial(),35,begin('Stopwatch'))
@@ -253,6 +263,7 @@ test('offline shell caches guest assets and audio ranges while bypassing private
     assert.equal(options.credentials,'omit')
     return new Response('<script src="/_next/static/chunks/example.js"></script>',{headers:{'content-type':'text/html'}})
    }
+   if(typeof path==='string'&&path.endsWith('.webp'))return new Response('webp')
    if(typeof path==='string'&&path.endsWith('.mp3'))return new Response('abcdef')
    throw Error('offline')
   }
@@ -266,8 +277,88 @@ test('offline shell caches guest assets and audio ranges while bypassing private
  }
  for(const path of ['/api/focus','/api/planner','/api/journal','/auth/callback','/login','/timer?private=1'])assert.equal(request(path),undefined)
  assert.match(await (await request('/timer')).text(),/example.js/)
+ for(const file of ['/focus/room22.webp','/focus/room22-sm.webp'])assert.equal(await (await request(file,'same-origin')).text(),'webp')
  const partial=await request('/focus/lofi.mp3','same-origin','bytes=1-3')
  assert.equal(partial.status,206)
  assert.equal(await partial.text(),'bcd')
  assert.equal(await (await request('/focus/lofi.mp3','same-origin')).text(),'abcdef')
+})
+
+test('all original room IDs and ten local responsive backgrounds work with old and new preferences',async()=>{
+ const {catalogue,roomImage,originalRoom}=require('../app/focus/rooms.ts')
+ assert.equal(originalRoom,3)
+ assert.equal(core.rooms[originalRoom],'Mountain Retreat')
+ assert.deepEqual(core.rooms.slice(0,14),['Japanese Zen Garden','Cozy Library','Rainy Night','Mountain Retreat','Space Station','Cyberpunk City','Forest Cabin','Beach Sunset','Himalayan Meditation Room','Minimal Workspace','Cloud Sea','Summit Trail','Misty Castle','Window Seat'])
+ assert.equal(new Set(core.rooms).size,24)
+ const ids=catalogue.map((_,i)=>i)
+ for(const id of ids){
+  const read=small=>readFileSync(new URL('../public'+roomImage(id,small),import.meta.url))
+  if(id<14){assert.match(read(false).toString(),/<svg/);continue}
+  const source=read(false),thumbnail=read(true)
+  for(const buffer of [source,thumbnail])assert.equal(buffer.toString('ascii',8,12),'WEBP')
+  assert.ok(thumbnail.length<source.length)
+ }
+ const prefs=initial().state.prefs
+ assert.deepEqual(core.preferences.parse(prefs),prefs)
+ assert.ok(core.preferences.safeParse({...prefs,room:23,defaultRoom:0,favouriteRooms:ids}).success)
+ for(const patch of [{room:-1},{room:24},{defaultRoom:24},{favouriteRooms:[24]},{overlay:101}]){
+  assert.equal(core.preferences.safeParse({...prefs,...patch}).success,false)
+ }
+})
+test('room changes during focus, deep work, group rounds and stopwatch preserve audio, pauses and recorded progress',()=>{
+ for(const [mode,length,group] of [['Focus',25,false],['Focus',90,false],['Focus',25,true],['Stopwatch',12,false]]){
+  const change=patch=>cmd('settings',{patch})
+  const volumes=core.sounds.map((_,i)=>i*5)
+  let s=step(initial(),0,change({room:14,defaultRoom:14,volumes,focus:group?90:length,station:'Terrace',master:72}))
+  s=step(s,0,{...begin(mode),...(group?{roomMinutes:25}:{})})
+  const active=s.state
+  s=step(s,1,change({room:23,brightness:60,blur:10,overlay:30}))
+  assert.deepEqual(s.state.run,active.run)
+  assert.equal(s.state.token,active.token)
+  assert.equal(s.state.last,active.last)
+  s=step(s,4,act('pause'))
+  s=step(s,5,change({room:19}))
+  s=JSON.parse(JSON.stringify(s))
+  assert.equal(s.state.prefs.room,19)
+  assert.equal(s.state.run.since,0)
+  s=step(s,7,act('resume'))
+  s=step(s,length+3,act(mode==='Stopwatch'?'finish':'expire'))
+  const p=s.state.prefs
+  assert.deepEqual([p.room,p.defaultRoom,p.volumes,p.master,p.station],[14,14,volumes,72,'Terrace'])
+  assert.equal(s.rows.length,1)
+  assert.equal(core.total(s.rows[0].spans),length*minute)
+  assert.equal(summary(projection(s.rows,date),s.rows,date).today,length)
+  s=step(s,length+4,change({room:3,defaultRoom:null}))
+  assert.equal(s.state.prefs.defaultRoom,null)
+  assert.equal(s.state.prefs.room,3)
+ }
+})
+test('favourites replay against a newer selection without losing other devices’ stars',()=>{
+ const base=initial(),star=(room,value=true)=>cmd('favourite',{room,value})
+ const queued=event(base,1,star(21))
+ let s=step(base,0,star(14))
+ s=step(s,1,cmd('settings',{patch:{room:23}}))
+ s=apply(apply(s,queued,plan),queued,plan)
+ assert.deepEqual(s.state.prefs.favouriteRooms,[14,21])
+ assert.equal(s.state.prefs.room,23)
+ assert.deepEqual(step(s,2,star(14,false)).state.prefs.favouriteRooms,[21])
+ assert.equal(base.state.prefs.favouriteRooms,undefined)
+})
+test('timer views and the Focus Rooms gallery use the selected local image and preserve controls',()=>{
+ const react=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+ const World=require('../app/focus/world.tsx').default
+ const s=step(initial(),0,cmd('settings',{patch:{room:22,defaultRoom:19,favouriteRooms:[23]}}))
+ const render=tab=>renderToStaticMarkup(react.createElement(World,{today:date,focus:{data:s,confirmed:s,ready:true,status:'Synced'},visible:true,plan,destination:{tab,link:taskLink(item)}}))
+ for(const tab of [0,1,2]){
+  const html=render(tab)
+  assert.match(html,/room22\.webp/)
+  assert.match(html,/Change room/)
+ }
+ const html=render(4)
+ assert.equal((html.match(/class="pw-thumb"/g)||[]).length,24)
+ assert.equal((html.match(/loading="lazy"/g)||[]).length,24)
+ assert.match(html,/Preview Sri Vidya/)
+ assert.match(html,/Set as Default/)
+ assert.match(html,/Reset to original/)
+ assert.match(html,/Dark overlay/)
 })

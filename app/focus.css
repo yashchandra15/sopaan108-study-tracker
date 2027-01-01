@@ -31,14 +31,17 @@
 .fw-check input{width:19px;height:19px}
 .fw .fw-hot,.fw-meter strong{color:var(--hot)}
 .fw-scene{position:relative;isolation:isolate;overflow:hidden;border-radius:23px;background:#23304a;color:white;min-height:535px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:75px 12px 67px}
-.fw-art,.fw-art:after{position:absolute;inset:0;background:center / cover no-repeat;z-index:-1}
-.fw-art:after{content:"";background:linear-gradient(180deg,#08102599,#17182822 50%,#071126b3),radial-gradient(ellipse,#12142970,transparent 80%)}
+.pw-backdrop,.fw-art,.pw-shade{position:absolute;inset:0;pointer-events:none}
+.pw-backdrop{z-index:-1;overflow:hidden;background:#23304a}
+.fw-art{background:center / cover no-repeat}
+.fw-art img,.pw-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pw-shade{background:linear-gradient(180deg,#08102599,#17182822 50%,#071126b3),radial-gradient(ellipse,#12142990,transparent 80%)}
 .fw-scene small{color:white}
 .fw-roomname,.fw-tools,.fw-foot{display:flex;align-items:center;gap:8px;position:absolute;top:20px;left:20px;font-size:.855rem;font-weight:650}
 .fw-tools{left:auto;right:16px;top:14px;gap:4px}
-.fw-tools button,.fw-controls button,.fw-foot button{background:#10182770;border:1px solid #ffffff35;border-radius:50%;width:37px;height:37px;color:white}
+.fw-tools button,.fw-controls button,.fw-foot>button{background:#10182770;border:1px solid #ffffff35;border-radius:50%;width:37px;height:37px;color:white}
 .fw-foot{top:auto;bottom:16px;right:18px;justify-content:space-between}
-.fw-foot button{border-radius:22px;width:auto;padding:0 13px;font-size:.8rem}
+.fw-foot>button{border-radius:22px;width:auto;padding:0 13px;font-size:.8rem}
 .fw-phases,.fw-controls{display:flex;align-items:center;gap:10px}
 .fw-phases{border-radius:30px;background:#09142d73;padding:4px;gap:1px}
 .fw-phases button{font-size:.825rem;font-weight:620;padding:8px 15px;border-radius:25px;white-space:nowrap;opacity:1}
@@ -63,9 +66,9 @@
 .fw-float button{font-weight:650;padding:10px 12px;font-variant-numeric:tabular-nums}
 .fw-float button:last-child{background:#ff986e;color:#191923;border-radius:50%;width:42px;height:42px}
 .fw-rooms{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-.fw-rooms button{aspect-ratio:1.65;background-size:cover;background-position:center;overflow:hidden;border-radius:16px;align-items:end}
-.fw-rooms b{width:100%;padding:30px 15px 13px;color:white;background:linear-gradient(transparent,#101628d9)}
-.fw-rooms button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:3px}
+.fw-rooms .pw-thumb{position:relative;aspect-ratio:1.65;background-color:#23304a;background-size:cover;background-position:center;overflow:hidden;border-radius:16px;align-items:end}
+.fw-rooms b{position:relative;width:100%;padding:30px 15px 13px;color:white;background:linear-gradient(transparent,#101628d9)}
+.fw-rooms .pw-thumb[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:3px}
 .fw-rooms button:hover{transform:translateY(-2px)}
 .fw-task{display:flex;align-items:center;gap:11px}
 .fw-task>button:nth-last-child(2){flex:1;display:grid;gap:3px;justify-content:start}
@@ -97,7 +100,7 @@
  .fw-clock strong{font-size:15vw}
  .fw-controls .fw-start{width:115px}
  .fw-foot{left:7px;right:7px}
- .fw-foot button{font-size:.735rem;padding:0 9px}
+ .fw-foot>button{font-size:.735rem;padding:0 9px}
  .fw-pair,.fw-picker{grid-template-columns:1fr}
  .fw-float{bottom:10px;right:10px}
  .fw .fw-line>:is(select,input){max-width:100%}
@@ -166,3 +169,28 @@
 @media(max-width:540px){.pw-public{padding:16px 12px 48px}.pw-public .fw-nav{display:flex;flex-wrap:nowrap;overflow-x:auto}.pw-public .fw-nav button{flex-shrink:0}.pw-world .fw-phases button{padding:7px 8px;font-size:.74rem}.pw-world .fw-stack{gap:12px}.pw-world .fw-task{gap:6px}.pw-world .fw-scene{gap:12px}}
 
 .pw-world .fw-rounds{gap:min(2.6cqi,8px)}.pw-world .fw-rounds i{width:min(4cqi,9px);height:min(4cqi,9px)}
+
+
+.pw-room-dialog{width:min(1010px,94vw);margin:auto;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:clamp(16px,3vw,28px);background:var(--surface,#fff);color:var(--ink);font-size:.925rem;font-weight:400}
+.pw-room-dialog::backdrop{background:#061126a6}
+.pw-room-dialog h2{font-size:1.12rem}
+.pw-preview{width:min(860px,94vw)}
+.pw-preview img{display:block;width:100%;height:min(60dvh,680px);object-fit:contain;margin:14px 0;background:#0f172a;border-radius:12px}
+.fw .pw-filters{display:flex;flex-wrap:wrap;overflow:visible}
+.fw-rooms .pw-room-actions{gap:4px;padding-top:5px}
+.fw-rooms .pw-room-actions button{min-height:38px;gap:4px;color:var(--hot);font-size:.8rem;font-weight:650}
+.fw-rooms .pw-room-actions button:first-child{color:var(--soft)}
+.fw-rooms .pw-room-actions button:disabled{opacity:1}
+.fw-rooms .pw-room-actions svg{width:16px;height:16px}
+.fw-rooms .pw-thumb:focus-visible{box-shadow:0 0 0 2px var(--ink)}
+.fw-scene .fw-roomname,.fw-scene .fw-clock{text-shadow:0 1px 4px #081025cc}
+.fw-scene:has(.fw-art source) .fw-clock{background:#10192c88}
+@media(max-width:540px){.pw-room-dialog .fw-rooms{grid-template-columns:minmax(0,1fr)}.pw-room-dialog .fw-nav.pw-filters{flex-wrap:wrap}}
+
+.pw-backdrop{container-type:size}
+.pw-fill{display:none}
+@container (aspect-ratio > 5/4){
+ .pw-fill{display:block;position:absolute;inset:-32px;background:center/cover;filter:blur(28px) brightness(.64)}
+ [data-portrait] .fw-art img{object-fit:contain;object-position:left center!important;mask-image:linear-gradient(to right,black 50cqh,transparent 67cqh)}
+ [data-portrait=right] .fw-art img{object-position:right center!important;mask-image:linear-gradient(to left,black 50cqh,transparent 67cqh)}
+}

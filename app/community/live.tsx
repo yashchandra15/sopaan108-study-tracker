@@ -2,6 +2,7 @@
 import {useState,useEffect} from 'react'
 import {Timer,Radio} from 'lucide-react'
 import {emptyLink,minute} from '../focus/core'
+import {RoomBackdrop,RoomPicker,usePhoto} from '../focus/gallery'
 import {unlock} from '../focus/audio'
 import type {Focus} from '../focus/sync'
 import {Identity,time,when} from './common'
@@ -9,6 +10,7 @@ import type {Context} from './model'
 
 export default function Live({ctx,focus,offset,open}:{ctx:Context,focus:Focus,offset:number,open:()=>void}){
  const {data,circle,change,go}=ctx
+ const photo=usePhoto(focus)
  const [armed,arm]=useState(0),[clock,tick]=useState(data.now)
  const starts=circle?.starts||0,run=focus.data.state.run,goal=data.entry!.goal
  const send=focus.send,tell=focus.tell
@@ -31,8 +33,9 @@ export default function Live({ctx,focus,offset,open}:{ctx:Context,focus:Focus,of
  return <section className="panel"><div className="fw-line"><h2><Radio/> {circle.name}</h2><b>{active.length} focusing now</b></div>
  <div className="fw-values"><div><small>Online</small><strong>{members.filter(m=>m.online).length}</strong></div><div><small>Shared group time this week</small><strong>{time(data.board.weekly)}</strong></div><div><small>Your focus this week</small><strong>{time(data.board.mine?.week||0)}</strong></div></div>
  <p>Counts reflect shared status. A session is credited individually when your timer saves. You can pause or finish at any time. A timer cannot verify attention.</p>
- <div className="sc-tile">
- <h2><Timer/> Synchronized 25-minute focus</h2>
+ <div className="sc-tile sc-room">
+ <RoomBackdrop prefs={focus.data.state.prefs} custom={photo.active}/>
+ <div className="fw-line"><h2><Timer/> Synchronized 25-minute focus</h2><RoomPicker focus={focus} photo={photo}/></div>
  {wait>0?<><b>Starts in {wait}s · {when(starts)} IST</b><p>Stay on this screen until the timer starts. Joining a round is optional.</p>
  <button disabled={!!run||!focus.ready} className="btn primary" onClick={()=>{try{unlock()}catch{}arm(armed===starts?0:starts)}}>{armed===starts?'Cancel my start':'Join scheduled round'}</button></>:ongoing?<p>Round in progress · {time(starts+25*minute-clock)} remaining. A late start only counts your own time.</p>:
  <button disabled={ctx.busy||!!run} className="btn primary" onClick={()=>change({op:'schedule',circle:circle.id})}>Schedule a round in 30 seconds</button>}

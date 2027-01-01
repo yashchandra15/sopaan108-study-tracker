@@ -20,7 +20,7 @@ export function Effects({prefs:p}:{prefs:Settings}){
  return <div className="pw-effects" data-effect={p.effect} aria-hidden="true">{Array.from({length:n},(_,i)=><i key={i} style={{left:(i*61.83)%104+'%',top:(i*43.2)%100+'%',animationDelay:-(i%23)*.67+'s',animationDuration:(p.effect==='Rain'?.8:p.effect==='Clouds'?25:6)*(1+i%5/5)*100/(45+(p.speed??55))+'s',opacity:(p.intensity??44)/100}}/>)}</div>
 }
 type Props={prefs:Settings,change:(p:Partial<Settings>)=>void}
-export function Range({prefs,change,name,title,base=50}:Props&{name:'master'|'alarmLevel'|'intensity'|'speed'|'brightness'|'blur'|'opacity'|'size',title:string,base?:number}){
+export function Range({prefs,change,name,title,base=50}:Props&{name:'master'|'alarmLevel'|'intensity'|'speed'|'brightness'|'overlay'|'blur'|'opacity'|'size',title:string,base?:number}){
  const [moving,set]=useState<number>()
  const value=moving??prefs[name]??base
  return <label>{title} · {value}%<input type="range" min={0} max={100} value={value} onChange={e=>set(Number(e.target.value))} onPointerUp={e=>{change({[name]:Number(e.currentTarget.value)});set(undefined)}} onKeyUp={e=>{change({[name]:Number(e.currentTarget.value)});set(undefined)}} onBlur={()=>{if(moving!==undefined){change({[name]:moving});set(undefined)}}}/></label>
@@ -34,7 +34,7 @@ export function AppearancePanel(props:Props){
  <label>Clock position<select value={p.position??'Center'} onChange={e=>change({position:e.target.value as Settings['position']})}><option>Left</option><option>Center</option><option>Right</option></select></label>
  <Range {...props} name="intensity" title="Effect intensity" base={44}/><Range {...props} name="speed" title="Effect speed" base={55}/>
  <Range {...props} name="brightness" title="Brightness" base={70}/><Range {...props} name="opacity" title="Room opacity" base={100}/>
- <Range {...props} name="blur" title="Soft focus" base={0}/><Range {...props} name="size" title="Clock size"/>
+ <Range {...props} name="blur" title="Soft focus (blur)" base={0}/><Range {...props} name="overlay" title="Dark overlay" base={0}/><Range {...props} name="size" title="Clock size"/>
  </div>
  <label className="fw-check"><input type="checkbox" checked={!!p.daylight} onChange={e=>change({daylight:e.target.checked})}/>Dim room at night (6 pm to 6 am IST)</label>
  </div></details>

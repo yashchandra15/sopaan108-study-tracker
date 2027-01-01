@@ -24,6 +24,14 @@ begin
   execute 'reset role';
  end loop;
  execute 'set local role service_role';
+ if public.sc_read(u,4,q||jsonb_build_object('query','@'||upper(left(p2,12))))#>>'{students,0,handle}' is distinct from p2 then raise exception 'partial handle';end if;
+ if jsonb_array_length(public.sc_read(u,4,q||'{"query":"eS"}'::jsonb)->'students')<>1 then raise exception 'partial display name, self or cohort';end if;
+ if jsonb_array_length(public.sc_read(u,4,q||'{"query":"@T"}'::jsonb)->'students')<>0 then raise exception 'minimum length';end if;
+ perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'friendsOnly',true));
+ if jsonb_array_length(public.sc_read(u,4,q||'{"query":"test"}'::jsonb)->'students')<>0 then raise exception 'friends only';end if;
+ perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'discoverable',false));
+ if jsonb_array_length(public.sc_read(u,4,q||'{"query":"test"}'::jsonb)->'students')<>0 then raise exception 'opt out';end if;
+ perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2));
  a:=public.sc_read(u,4,q);
  if (a#>>'{board,count}')::int is distinct from 2 or a#>>'{board,rows,1,rank}' is distinct from '1' or a#>>'{board,mine,ms}' is distinct from '1500000' or a#>>'{board,mine,pomodoros}' is distinct from '1' or a::text like '%secret-note%' then raise exception 'aggregate, privacy, year or tie error';end if;
  g:=(public.sc_change(u,4,'{"op":"create","name":"Testing","description":"","private":true,"photo":"","hours":10}')->>'circle')::uuid;
@@ -66,6 +74,7 @@ begin
  exception when raise_exception then denied:=true;end;
  if not denied then raise exception 'overlapping session';end if;
  perform public.sc_change(u,4,jsonb_build_object('op','block','handle',p2));
+ if jsonb_array_length(public.sc_read(u,4,q||'{"query":"test"}'::jsonb)->'students')<>0 then raise exception 'blocked student';end if;
  if jsonb_array_length(public.sc_read(u,4,q)->'friends')<>0 then raise exception 'blocked friend';end if;
  if public.sc_read(u,4,q||'{"compact":true}'::jsonb)#>>'{board,mine,ms}' is distinct from '0' then raise exception 'compact view';end if;
  execute 'reset role';

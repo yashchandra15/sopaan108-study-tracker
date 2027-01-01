@@ -5,7 +5,9 @@ const photo=z.string().max(12000).regex(/^(?:data:image\/jpeg;base64,\/9j\/[a-zA
 const count=z.number().int().min(1).max(10000)
 const circle={circle:id},person={handle}
 const details={name:label(52),photo,description:label(260,0),private:flag,hours:count}
-const read=z.object({op:z.literal('read'),scope:z.enum(['exam','friends','circle']),period:z.enum(['today','week','month','all']),metric:z.enum(['time','cycles','consistency','goal','streak','challenges']),query:z.string().trim().max(60),circle:id.optional(),compact:flag.optional(),overview:flag.optional()})
+const read=z.object({op:z.literal('read'),scope:z.enum(['exam','friends','circle']),period:z.enum(['today','week','month','all']),metric:z.enum(['time','cycles','consistency','goal','streak','challenges']),query:z.string().trim().max(60),circle:id.optional(),compact:flag.optional(),overview:flag.optional()}).transform(p=>
+ p.scope==='friends'?{...p,query:p.query.replace(/^@/,'').trim()}:p
+)
 const write=z.union([
  z.object({op:z.literal('profile'),handle,name:label(42),photo,bio:label(180,0),variant:z.string().trim().toLowerCase().max(42).regex(/^[\p{L}\p{N} .+_-]*$/u).transform(v=>v.replace(/\s+/g,' ')),discoverable:flag,friendsOnly:flag,hours:flag,online:flag,subject:flag,ranked:flag,alerts:flag}),
  z.object({op:z.literal('create'),...details}),

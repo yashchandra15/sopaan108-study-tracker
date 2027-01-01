@@ -25,7 +25,7 @@ function Editor({ctx,circle}:{ctx:Context,circle?:Circle}){
 }
 export function Search({query,update,students=false}:{query:string,update:(q:string)=>void,students?:boolean}){
  return <form className="fw-line" onSubmit={e=>{e.preventDefault();update(String(new FormData(e.currentTarget).get('query')).trim())}}>
- <input name="query" placeholder={students?'Username · at least two letters':'Search public circles'} aria-label={students?'Search students':'Find a circle'} maxLength={60} defaultValue={query}/>
+ <input name="query" placeholder={students?'Username or display name':'Search public circles'} aria-label={students?'Search students':'Find a circle'} maxLength={60} defaultValue={query}/>
  <button className="btn">Search</button>{query&&<button type="reset" className="link" onClick={()=>update('')}>Clear</button>}</form>
 }
 function Invitation({ctx,c}:{ctx:Context,c:Circle}){
@@ -104,9 +104,11 @@ export function Buddies({ctx,query,update}:{ctx:Context,query:string,update:(q:s
   <select aria-label="Circle invitation" name="circle">{data.circles.filter(c=>c.role).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="btn">Invite</button></form>}</div>
  }
  return <><section className="panel"><h2>Find study buddies</h2><Search key={query} query={query} update={update} students/>
- {query&&<div className="sc-grid">{data.students.map(card)}{!data.students.length&&<p>No visible students found in your exam.</p>}</div>}
+ <small>Search by name or @username in your exam, stream and target year. Enter at least two characters.</small>
+ {query&&(query.replace(/^@/,'').trim().length<2?<p role="status">Enter at least two characters after the optional @.</p>:
+ <div className="sc-grid">{data.students.map(card)}{!data.students.length&&<p role="status">No matches among searchable profiles in your group. Your own profile and private profiles are excluded.</p>}</div>)}
  <h2>My buddies & requests</h2><div className="sc-grid">{data.friends.map(card)}</div>
- {!data.friends.length&&<p>Search by username or meet someone in a circle.</p>}
+ {!data.friends.length&&<p>Search by username or display name, or meet someone in a circle.</p>}
  {data.blocked.map(h=><button className="link" key={h} onClick={()=>change({op:'unblock',handle:h})}>Unblock @{h}</button>)}</section>
  <section className="panel"><h2>Buddies Rank Board</h2><RankTable board={data.board}/></section><Activity board={data.board}/></>
 }

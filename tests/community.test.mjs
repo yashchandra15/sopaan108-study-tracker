@@ -33,6 +33,16 @@ test('community API validates invite codes, private fields, role commands and im
  assert.ok(!valid({...read,metric:'manual'}))
  assert.deepEqual(requestSchema.parse(body({...read,score:999,actor:'other'})).payload,read)
 })
+test('buddy search trims the optional @ without changing circle queries or treating wildcards specially',()=>{
+ const search=(query,scope='friends')=>requestSchema.parse(body({...read,query,scope})).payload.query
+ assert.equal(search('  @TeAm  '),'TeAm')
+ assert.equal(search('  Study Name '),'Study Name')
+ assert.equal(search('@a_b%'),'a_b%')
+ assert.equal(search(' @CirCle ', 'circle'),'@CirCle')
+ const html=render(Buddies,{ctx:{data:{students:[],friends:[],blocked:[],board:{rows:[],count:0,activity:[]}}},query:'@a'})
+ assert.match(html,/after the optional @/)
+ assert.doesNotMatch(html,/No matches/)
+})
 test('community route refuses unsigned, cross-site and wrong-owner requests, never accepts caller authority',async()=>{
  let user=null
  const calls=[]

@@ -50,7 +50,8 @@ test('community route refuses unsigned, cross-site and wrong-owner requests, nev
   from(name){
    assert.equal(name,'sc_friends')
    return {select(column){assert.equal(column,'sender');return this},
-    eq(field,id){assert.equal(field,'sender');assert.equal(id,owner);return this},
+    eq(field,id){assert.equal(field,'accepted');assert.equal(id,true);return this},
+    or(value){assert.equal(value,'sender.eq.'+owner+',recipient.eq.'+owner);return this},
     limit(n){assert.equal(n,1);return {data:[{sender:owner}]}}}
   }}
  for(const [file,exports] of [['server',{authenticatedClient:async()=>({user})}],['admin',{adminClient:()=>admin}]]){

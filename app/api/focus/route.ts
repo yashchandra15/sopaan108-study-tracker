@@ -58,7 +58,7 @@ export async function POST(req:Request){
   if(old.data)snap.rows.push(old.data.data)
  }
  let next:Snapshot
- try{next=apply(snap,event,normalizePlan(checked.data,stamp()))}catch{return reply('Timer or linked task changed.',422)}
+ try{next=apply(snap,event,normalizePlan(checked.data,stamp(new Date(),checked.data.studyZone)))}catch{return reply('Timer or linked task changed.',422)}
  const {data,error}=await db.rpc('focus_commit',{p_owner:owner,p_rev:revision,p_event:event.id,p_state:next.state,p_row:next.rows[0]??null,p_remove:remove})
  if(error)return error.message.includes('overlap')?reply('Overlapping session.',422):failure()
  return reply(data,data==='stale'?409:200)

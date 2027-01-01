@@ -1,3 +1,4 @@
+import {percentage,validZone,calendarDate} from './metrics'
 import {z} from "zod"
 import {examFor,examKinds,examDefaultDate,defaultExamSettings,firstPhase,type ExamSettings,type CatalogKind} from "./exams"
 export const categories=["GATE","DSA & Coding","Placements","Other exams"]
@@ -64,7 +65,7 @@ export type GoalDraft=z.infer<typeof goalDraftSchema>
 export const preparationGoalSchema=goalDraftSchema.extend({taskOrder:z.array(z.string().max(100)).max(10000).optional(),id:z.number().int().min(0).max(1000000),archived:z.boolean().default(false)})
 export type PreparationGoal=z.infer<typeof preparationGoalSchema>
 export const universalOnboardingSchema=z.object({goals:z.array(goalDraftSchema).min(1).max(20)})
-export const planner=z.object({primaryGoal:primaryGoalSchema.optional(),examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry),goals:z.array(preparationGoalSchema).min(1).max(100).optional(),activeGoalId:z.number().int().min(0).max(1000000).optional()}).superRefine((p,ctx)=>{
+export const planner=z.object({studyZone:z.string().max(80).refine(validZone).optional(),streakMinutes:z.number().int().min(1).max(1440).optional(),primaryGoal:primaryGoalSchema.optional(),examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry),goals:z.array(preparationGoalSchema).min(1).max(100).optional(),activeGoalId:z.number().int().min(0).max(1000000).optional()}).superRefine((p,ctx)=>{
  for(const i of p.items){
  if(i.mockRows&&i.done){const result=mockSummary(i.mockRows);if(i.kind!=='Mock test'||!result.valid||i.score!==result.score+'/100')ctx.addIssue({code:z.ZodIssueCode.custom,message:'Invalid structured mock result'})}
  if(i.pyq&&i.kind!=='PYQ')ctx.addIssue({code:z.ZodIssueCode.custom,message:'Invalid PYQ record'})
@@ -75,7 +76,7 @@ export const planner=z.object({primaryGoal:primaryGoalSchema.optional(),examDate
 })
 export type Item=z.infer<typeof entry>
 export type Plan=z.infer<typeof planner>
-export function stamp(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(now)}
+export function stamp(now=new Date(),zone?:string){return calendarDate(now.getTime(),zone)}
 export const at=(s:string)=>new Date(s+"T12:00:00Z")
 export const shift=(s:string,n:number)=>new Date(at(s).getTime()+n*86400000).toISOString().slice(0,10)
 export const monday=(s:string)=>shift(s,-((at(s).getUTCDay()+6)%7))
@@ -124,8 +125,14 @@ export function seed(today:string):Plan{
  add("GATE CSE full mock",0,10,shift(today,7),"09:30",180,"Mock test")
  return {name:"Student",goal:4,items}
 }
-export function streak(items:Item[],today:string){
- const dates=new Set(items.filter(i=>i.actual>0&&(scheduled(i)||i.kind==='Session')).map(i=>i.done).filter(Boolean))
+export function eligibleDays(items:Item[],today:string,minimum=15){
+ const totals=new Map<string,number>()
+ for(const i of items)if(i.id.startsWith('focus:')&&i.kind==='Session'&&i.done&&i.done<=today&&i.actual>0)
+  totals.set(i.done,(totals.get(i.done)||0)+Math.round(i.actual*60000))
+ return {dates:new Set([...totals].filter(([,ms])=>ms>=minimum*60000).map(([d])=>d)),remaining:Math.max(0,Math.ceil(minimum-(totals.get(today)||0)/60000))}
+}
+export function streak(items:Item[],today:string,minimum=15){
+ const {dates}=eligibleDays(items,today,minimum)
  let n=0,d=dates.has(today)?today:shift(today,-1)
  while(dates.has(d)){n++;d=shift(d,-1)}
  return n
@@ -217,10 +224,10 @@ export function missingExamTopics(g:PreparationGoal,items:Item[]):Item[]{
  if(!exam)return []
  const present=items.filter(i=>i.track===g.id&&i.kind==='Topic')
  const ids=new Set(present.map(i=>i.syllabusTopicId).filter(Boolean))
- const names=new Set(present.map(i=>i.group.toLowerCase()+'|'+i.title.toLowerCase()))
+
  return exam.subjects.filter(s=>g.subjects.some(name=>name.toLowerCase()===s.name.toLowerCase())).flatMap(s=>s.topics.flatMap(t=>{
  const key=exam.id+':'+t.id
- if(ids.has(key)||names.has(s.name.toLowerCase()+'|'+t.title.toLowerCase()))return []
+ if(ids.has(key))return []
  return [{...blank('Topic',g.id,'','exam-'+g.id+'-'+key),title:t.title,group:s.name,syllabusTopicId:key,minutes:0,priority:t.priority==='High'?'High':'Normal',...(exam.tools?.topicDetails?{topicDetails:{priority:t.priority??'Normal',difficulty:t.difficulty??'Moderate',lecture:false,notesReady:false,pyqReady:false,resource:t.resourceUrl??''}}:{})}]
  }))
 }
@@ -235,7 +242,7 @@ export function examProgress(plan:UniversalPlan,g=selectedGoal(plan)){
  const selected=exam.subjects.filter(s=>g.subjects.some(n=>n.toLowerCase()===s.name.toLowerCase()))
  const topics=items.filter(i=>i.kind==='Topic')
  const subjectRows=selected.map(s=>{
-  const completed=s.topics.filter(t=>topics.some(i=>i.done&&(i.syllabusTopicId===exam.id+':'+t.id||(!i.syllabusTopicId&&i.group.toLowerCase()===s.name.toLowerCase()&&i.title.toLowerCase()===t.title.toLowerCase())))).length
+  const completed=s.topics.filter(t=>topics.some(i=>i.done&&(i.syllabusTopicId===exam.id+':'+t.id))).length
   const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')&&!revisionTime(i)&&i.group.toLowerCase()===s.name.toLowerCase()).reduce((sum,i)=>sum+i.actual,0)
   return {subject:s,completed,total:s.topics.length,targetHours:settings.subjectHours[s.id]??s.studyHours,actual}
  })
@@ -243,7 +250,7 @@ export function examProgress(plan:UniversalPlan,g=selectedGoal(plan)){
  const revisionActual=items.filter(i=>i.done&&revisionTime(i)).reduce((n,i)=>n+i.actual,0)
  const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')).reduce((n,i)=>n+i.actual,0)
  const targetHours=subjectRows.reduce((n,s)=>n+s.targetHours,settings.revisionHours)
- return {total,completed,percent:total?Math.round(completed/total*100):0,subjectRows,revisionActual,actual,targetHours,settings}
+ return {total,completed,percent:percentage(completed,total),subjectRows,revisionActual,actual,targetHours,settings}
 }
 const subjectList=(items:Item[])=>Array.from(new Set(items.map(i=>i.group.trim()).filter(Boolean)))
 const unique=(values:string[])=>values.filter((x,i)=>values.findIndex(v=>v.toLowerCase()===x.toLowerCase())===i)
@@ -336,4 +343,13 @@ export function upgradeGateGoal(plan:UniversalPlan,id:number):UniversalPlan{
   return {...i,syllabusTopicId:exam.id+':'+t.id,topicDetails:{priority:t.priority??'Normal',difficulty:t.difficulty??'Moderate',lecture:false,notesReady:false,pyqReady:false,resource:t.resourceUrl??''}}
  })
  return {...plan,goals:plan.goals.map(v=>v.id===id?g:v),items:[...items,...missingExamTopics(g,items)]}
+}
+
+export function syllabusCounts(plan:UniversalPlan,goal=selectedGoal(plan),subject?:string){
+ const p=examProgress(plan,goal)
+ const rows=p?.subjectRows.filter(r=>!subject||r.subject.name===subject)??[]
+ const personal=goalItems(plan,goal.id).filter(i=>i.kind==='Topic'&&!i.syllabusTopicId&&(!subject||i.group===subject))
+ const official={done:rows.reduce((n,r)=>n+r.completed,0),total:rows.reduce((n,r)=>n+r.total,0)}
+ const own={done:personal.filter(i=>i.done).length,total:personal.length}
+ return {official,personal:own,combined:{done:official.done+own.done,total:official.total+own.total}}
 }

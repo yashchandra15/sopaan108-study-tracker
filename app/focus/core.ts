@@ -1,6 +1,8 @@
 import {catalogue,originalRoom} from './rooms'
 import {z} from 'zod'
-import {blank, scheduled, shift, stamp, monday, type UniversalPlan,type Item} from '../model'
+import {calendarDate,dayBoundary} from "../metrics"
+export {percentage} from "../metrics"
+import {eligibleDays,blank, scheduled, shift, stamp, monday, type UniversalPlan,type Item} from '../model'
 
 export const minute=60000
 export const modes=['Focus','Short break','Long break','Stopwatch'] as const
@@ -133,7 +135,7 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
      const work=isWork(r.mode)
      if(!work&&total(spans)>0){
       const breaks={...state.breaks}
-      for(const [d,ms] of pieces({spans})){
+      for(const [d,ms] of pieces({spans},plan.studyZone)){
        const key=r.track+'|'+d
        breaks[key]=(breaks[key]||0)+ms
       }
@@ -161,21 +163,22 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
  }
  return {rows,state,revision:s.revision+1}
 }
-const offset=330*minute,dayMs=1440*minute
-export const dateOf=(ms:number)=>new Date(ms+offset).toISOString().slice(0,10)
-export function pieces(s:Pick<Session,"spans">){
+const dayMs=1440*minute
+export const dateOf=calendarDate
+export function pieces(s:Pick<Session,"spans">,zone?:string){
  const days=new Map<string,number>()
  for(const [a,b] of s.spans){
   for(let t=a;t<b;){
-   const next=Math.min(b,(Math.floor((t+offset)/dayMs)+1)*dayMs-offset)
-   const day=dateOf(t)
+   const next=dayBoundary(t,b,zone)
+   const day=dateOf(t,zone)
    days.set(day,(days.get(day)||0)+next-t);t=next
   }
  }
  return days
 }
-export function projection(rows:Session[],today=stamp()):Item[]{
- return rows.flatMap(s=>Array.from(pieces(s)).filter(([d])=>d<=today).map(([d,n])=>({
+export function projection(rows:Session[],today=stamp(),zone?:string):Item[]{
+ const unique=new Map(rows.map(s=>[s.id,s]))
+ return [...unique.values()].flatMap(s=>Array.from(pieces(s,zone)).filter(([d])=>d<=today).map(([d,n])=>({
   ...blank('Session',s.track,d,'focus:'+s.id+':'+d),group:s.group,title:s.title,done:d,relatedTopicId:s.topic||undefined,
   notes:s.notes,actual:n/minute,minutes:s.planned/minute,focusKind:s.kind,focusTopic:s.topicName
  })))
@@ -209,22 +212,23 @@ export function streaks(dates:string[],today:string,allowance=0,weekly=false){
  if(gap+used>allowance){current=0;used=0}else used+=gap
  return {current,best,used}
 }
-export function summary(items:Item[],rows:Session[],today:string,allowance=0,weekly=false){
+export function summary(items:Item[],rows:Session[],today:string,allowance=0,weekly=false,minimum=15,zone?:string){
  const days=new Map<string,number>()
  for(const i of items)if(i.done&&i.done<=today&&i.actual>0&&(scheduled(i)||i.kind==='Session'))days.set(i.done,(days.get(i.done)||0)+i.actual)
  const from=monday(today)
  const range=(a:string,b=today)=>Array.from(days).reduce((n,[d,m])=>n+(d>=a&&d<=b?m:0),0)
- const cycles=rows.filter(pomodoro)
- return {days,range,today:days.get(today)||0,week:range(from),prior:range(shift(from,-7),shift(from,-1)),month:range(today.slice(0,7)+'-01'),all:range(''),cycles:cycles.length,todayCycles:cycles.filter(x=>dateOf(x.end)===today).length,...streaks([...days.keys()],today,allowance,weekly)}
+ const cycles=[...new Map(rows.map(s=>[s.id,s])).values()].filter(s=>pomodoro(s)&&dateOf(s.end,zone)<=today)
+ const {dates,remaining}=eligibleDays(items,today,minimum)
+ return {days,range,today:days.get(today)||0,week:range(from),prior:range(shift(from,-7),shift(from,-1)),month:range(today.slice(0,7)+'-01'),all:range(''),cycles:cycles.length,todayCycles:cycles.filter(x=>dateOf(x.end,zone)===today).length,remaining,dates,...streaks([...dates],today,allowance,weekly)}
 }
-export const percentage=(n:number,goal:number)=>goal>0?Math.round(n/goal*1000)/10:0
+
 export function estimateFinish(now:number,remaining:number,p:Settings,round:number){
  const count=Math.max(0,Math.ceil(remaining/p.focus)-1)
  const longs=Math.floor((round+count)/(p.rounds??4))
  return now+minute*(remaining+(count-longs)*p.short+longs*p.long)
 }
-export function rewards(rows:Session[],today:string){
- const stats=summary(projection(rows,today),rows,today)
+export function rewards(rows:Session[],today:string,minimum=15,zone?:string){
+ const stats=summary(projection(rows,today,zone),rows,today,0,false,minimum,zone)
  const xp=Math.floor(stats.all)+stats.cycles*5
  return {xp,level:1+Math.floor(xp/500),badges:[
  ['First Focus','1 Pomodoro',stats.cycles>=1],['Deep Thinker','90 min in one session',rows.some(x=>complete(x)&&total(x.spans)>=90*minute)],

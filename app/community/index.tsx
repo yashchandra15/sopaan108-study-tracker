@@ -42,7 +42,7 @@ export default function Community({owner,goal,page,go,focus,open,markInvited}:Pr
    try{
     const snapshot=await call<Snapshot>(owner,track,JSON.parse(key))
     if(!alive||id!==serial.current)return
-    if(snapshot.invited||snapshot.friends?.some(f=>!f.incoming))markInvited?.(true)
+    if(snapshot.invited!==undefined||snapshot.friends)markInvited?.(snapshot.invited??snapshot.friends.some(f=>f.accepted))
     show({data:snapshot,key,offset:snapshot.now-Math.round((before+Date.now())/2)})
     fail('')
     if(snapshot.board?.mine&&snapshot.profile?.alerts){
@@ -94,7 +94,7 @@ export default function Community({owner,goal,page,go,focus,open,markInvited}:Pr
   saving(true);notify('')
   try{
    const reply=await call<{circle?:string}>(owner,track,payload)
-   if(payload.op==='request'||payload.op==='invite')markInvited?.(true)
+
    if(reply.circle)pick(reply.circle)
    if(['leave','hide'].includes(String(payload.op))&&circle===payload.circle)pick('')
    notify(payload.op==='report'?'Report received for review.':payload.op==='schedule'?'Scheduled. Choose Join to start with your circle.':'Saved.')
@@ -117,7 +117,7 @@ export default function Community({owner,goal,page,go,focus,open,markInvited}:Pr
  {page!==14&&<button className="link" onClick={()=>go(14)}>Manage circles</button>}</div>}
  {!data!.entry?.ranked||!data!.profile?.share_hours?<p className="sc-info">Your Rank Board participation is off. To appear, enable rankings and study hours in Profile & privacy.</p>:null}
  {page===13?<Overview {...ctx}/>:page===14?<Circles ctx={ctx} code={code} clear={()=>{sessionStorage.removeItem(inviteKey);invite('')}} {...searchProps}/>:page===15?<Ranking ctx={ctx} filters={filters} filter={patch=>set({...filters,...patch})}/>:page===16?<Live key={circle} ctx={ctx} focus={focus} open={open} offset={result?.offset||0}/>:page===17?<Buddies ctx={ctx} {...searchProps}/>:<Challenges {...ctx} run={focus.data.state.run}/>}
- <p>Manual entries and imports stay in your personal Progress. Competitive totals exclude pauses, breaks, duplicate intervals and sessions without a timely server start. Rankings measure timer activity and do not prove attention. Rest when you need to.</p>
+ <p>Manual entries and imports stay in your personal Progress. Competitive totals exclude pauses, breaks, duplicate intervals and sessions without a timely server start. Rank Board counts up to 16 hours per IST day and requires 15 minutes for a study day. Extra time stays in personal progress. Rankings measure timer activity and do not prove attention. Rest when you need to.</p>
  </>}
  </div>
 }

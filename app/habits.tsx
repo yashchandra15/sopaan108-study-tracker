@@ -1,6 +1,7 @@
 "use client"
 import {useState,useEffect,useRef,type CSSProperties,type FormEvent} from 'react'
 import {BookOpen,CodeXml,BriefcaseBusiness,RotateCcw,Sun,Dumbbell,GlassWater,Brain,Headphones,Moon,Heart,PenLine,Check,Plus,ChevronLeft,ChevronRight,Flame,NotebookPen,LayoutGrid,TableProperties,Trash2,X,Pencil,Link2,CalendarDays,ChartNoAxesColumn,Minus,CheckCheck,Target,ImagePlus} from 'lucide-react'
+import {compactTime,percentage} from './metrics'
 import {type UniversalPlan,type Habit,type DailyLog,habitData,visibleHabits,fmt,at,shift,week} from './model'
 
 const icons=[BookOpen,CodeXml,BriefcaseBusiness,RotateCcw,Sun,Dumbbell,GlassWater,Brain,Headphones,Moon,Heart,PenLine]
@@ -14,7 +15,7 @@ type Save=(data:UniversalPlan,msg:string,after?:()=>void)=>Promise<void>
 const photoUrl=(id:string)=>'/api/journal?id='+encodeURIComponent(id)
 const discard=(id:string)=>fetch(photoUrl(id),{method:'DELETE'}).catch(()=>{})
 const asDate=(d:string)=>fmt(d,{day:'numeric',month:'short',year:'numeric'})
-const score=(a:Data[],d:string)=>a.length?Math.round(100*a.filter(x=>x.complete(d)).length/a.length):0
+const score=(a:Data[],d:string)=>a.length?percentage(a.filter(x=>x.complete(d)).length,a.length):0
 function Glyph({h}:{h:Habit}){const Icon=icons[h.icon];return <span className="hglyph"><Icon/></span>}
 function Ring({pct,children}:{pct:number,children:React.ReactNode}){return <span className="hring" style={{background:'conic-gradient(var(--ring) '+pct+'%,var(--railbg) 0)'}}><b>{children}</b></span>}
 export function HabitStrip({plan,today,open}:{plan:UniversalPlan,today:string,open:()=>void}){
@@ -122,7 +123,7 @@ export function Habits({plan,today,save,saving,error}:{plan:UniversalPlan,today:
    <div className="htop"><button className="hname" onClick={()=>open(x,date,'stats')}><Glyph h={h}/><span><strong>{h.name}</strong><small><Flame/>{x.current} day streak</small></span></button>
    <button className={'hnote '+(h.logs[date]?.note||h.logs[date]?.photo?'written':'')} aria-label={'Journal for '+h.name} onClick={()=>open(x)}><NotebookPen/></button>
    <button className={'htick '+(done?'done':'')} aria-label={(done?'Review or undo ':'Check in ')+h.name} onClick={()=>tick(x,date)} disabled={locked}>{done||h.kind==='Check'?<Check/>:<Plus/>}</button></div>
-   <div className="hmeta"><button disabled={locked} onClick={()=>h.kind==='Check'&&!done?tick(x,date):open(x)}>{h.kind==='Check'?(done?'Completed':'Mark done'):x.value(date)+' / '+h.target+' '+h.unit}</button><button onClick={()=>open(x,date,'stats')}>Best · {x.best} {x.best===1?'day':'days'}</button></div>
+   <div className="hmeta"><button disabled={locked} onClick={()=>h.kind==='Check'&&!done?tick(x,date):open(x)}>{h.kind==='Check'?(done?'Completed':'Mark done'):/^(min|minutes?)$/i.test(h.unit)?compactTime(x.value(date))+' / '+compactTime(h.target):x.value(date)+' / '+h.target+' '+h.unit}</button><button onClick={()=>open(x,date,'stats')}>Best · {x.best} {x.best===1?'day':'days'}</button></div>
    {heatmap(x)}
    <div className="hfoot"><small>{fmt(shift(days[0],-7*19))} – {fmt(date)}</small><button onClick={()=>open(x,date,'stats')}><ChartNoAxesColumn/>Stats & journal</button></div>
   </article>

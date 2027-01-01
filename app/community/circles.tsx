@@ -125,15 +125,18 @@ export function Circles({ctx,code,clear,query,update}:{ctx:Context,code:string,c
  {data.hidden.map((id,i)=><button key={id} className="link" onClick={()=>change({op:'unhide',circle:id})}>Unblock circle {i+1} · {id.slice(0,6)}</button>)}</section>
  {circle&&data.room&&<Management ctx={ctx} c={circle} key={circle.id}/>}</>
 }
+import {buddyLists,studentKey} from './model'
 export function Buddies({ctx,query,update}:{ctx:Context,query:string,update:(q:string)=>void}){
  const {data,change}=ctx
+ const {matches,others}=buddyLists(data,query.replace(/^@/,'').trim().length>=2)
  function card(p:Person){
-  const f=data.friends.find(x=>x.handle===p.handle)
+  const f=data.friends.find(x=>studentKey(x)===studentKey(p))
   function act(op:string){return change({op,handle:p.handle})}
   return <div key={p.handle} className="sc-tile"><Identity person={p} online={f?.online}/><p>{p.bio}</p>
-  <div className="sc-actions">{!f?<button onClick={()=>act('request')}>Send request</button>:<>
-  {!f.accepted&&f.incoming&&<button onClick={()=>act('accept')}>Accept request</button>}
-  <button onClick={()=>act('removeFriend')}>{f.accepted?'Remove buddy':f.incoming?'Decline':'Cancel request'}</button></>}
+  <div className="sc-actions">{!f?<button onClick={()=>act('request')}>Add Buddy</button>:<>
+  <strong>{f.accepted?'Already Buddies':f.incoming?'Incoming request':'Request Sent'}</strong>
+  {!f.accepted&&f.incoming&&<button onClick={()=>act('accept')}>Accept Request</button>}
+  <button onClick={()=>{if(!f.accepted||confirm("Remove this buddy?"))void act("removeFriend")}}>{f.accepted?'Remove buddy':f.incoming?'Decline':'Cancel request'}</button></>}
   <Report change={change} handle={p.handle}/>
   <button onClick={()=>{if(confirm('Block @'+p.handle+' and remove any friendship?'))void act('block')}}>Block</button></div>
   {f?.accepted&&f.same&&data.circles.some(c=>c.role)&&<form className="fw-line" onSubmit={e=>{e.preventDefault();void change({op:'invite',circle:new FormData(e.currentTarget).get('circle'),handle:p.handle})}}>
@@ -142,8 +145,8 @@ export function Buddies({ctx,query,update}:{ctx:Context,query:string,update:(q:s
  return <><section className="panel"><h2>Find study buddies</h2><Search key={query} query={query} update={update} students/>
  <small>Search by name or @username in your exam, stream and target year. Enter at least two characters.</small>
  {query&&(query.replace(/^@/,'').trim().length<2?<p role="status">Enter at least two characters after the optional @.</p>:
- <div className="sc-grid">{data.students.map(card)}{!data.students.length&&<p role="status">No matches among searchable profiles in your group. Your own profile and private profiles are excluded.</p>}</div>)}
- <h2>My buddies & requests</h2><div className="sc-grid">{data.friends.map(card)}</div>
+ <div className="sc-grid">{matches.map(card)}{!data.students.length&&<p role="status">No matches among searchable profiles in your group. Your own profile and private profiles are excluded.</p>}</div>)}
+ <h2>My buddies & requests</h2><div className="sc-grid">{others.map(card)}</div>
  {!data.friends.length&&<p>Search by username or display name, or meet someone in a circle.</p>}
  {data.blocked.map(h=><button className="link" key={h} onClick={()=>change({op:'unblock',handle:h})}>Unblock @{h}</button>)}</section>
  <section className="panel"><h2>Buddies Rank Board</h2><RankTable board={data.board} invite={<button className="btn" onClick={()=>document.getElementById('buddy-search')?.focus()}>Invite a buddy</button>}/></section><Activity board={data.board}/></>

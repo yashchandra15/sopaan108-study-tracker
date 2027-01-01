@@ -21,12 +21,12 @@ export default async function Home({searchParams}:{searchParams:Promise<{code?:s
  if(!supabaseConfig())return <SetupMessage/>
  const {client,user}=await authenticatedClient()
  if(!client||!user)redirect('/login')
- const now=new Date(),today=stamp(now)
+ const now=new Date()
  const {data:row,error}=await client.from('plans').select('data,version').eq('owner',user.id).maybeSingle()
  if(error){console.error('Plan read failed',error.code);return <DataMessage/>}
  if(!row)return <AuthShell><OnboardingForm/></AuthShell>
  const checked=planner.safeParse(row.data)
  if(!checked.success)return <AuthShell><h1>Couldn’t read your plan</h1><p>Your saved data has been left intact. Please contact the site administrator.</p><Link href="/">Try again</Link></AuthShell>
- const plan=normalizePlan(checked.data,today)
- return <Planner owner={user.id} initial={plan} version={row.version} todayKey={today} hour={new Date(now.getTime()+19800000).getUTCHours()}/>
+ const today=stamp(now,checked.data.studyZone),plan=normalizePlan(checked.data,today)
+ return <Planner owner={user.id} initial={plan} version={row.version} todayKey={today} hour={Number(new Intl.DateTimeFormat('en-GB',{timeZone:plan.studyZone||'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(now))}/>
 }

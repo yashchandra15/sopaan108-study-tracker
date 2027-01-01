@@ -83,8 +83,8 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const [offline,setOffline]=useState(''),[conflict,conflicted]=useState(false)
  const focus=useFocus(owner,raw)
  const [dismissed,dismiss,loadedDismissal]=useDeviceFlag(owner,'getting-started.dismissed')
- const [invited,markInvited,loadedInvite]=useDeviceFlag(owner,'getting-started.invited')
- const checklist=loadedDismissal&&loadedInvite&&!dismissed
+ const [invited,markInvited]=useState(false)
+ const checklist=loadedDismissal&&!dismissed
  useEffect(()=>{
   let busy=false,alive=true
   async function flush(){
@@ -118,7 +118,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   return ()=>{alive=false;clearTimeout(start);clearInterval(retry);window.removeEventListener('online',flush);window.removeEventListener('s108-queued',flush)}
  },[pendingKey,owner])
 
- const plan={...raw,items:[...raw.items,...projection(focus.data.rows,today)]}
+ const plan={...raw,items:[...raw.items,...projection(focus.data.rows,today,raw.studyZone)]}
  const report={focus,plan,today}
  const [destination,target]=useState<Destination&{key:number}>({link:emptyLink(raw.activeGoalId),tab:0,key:0})
  function openWorld(link:Link,tab=0){
@@ -132,7 +132,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   openWorld(link)
  }
  function begin(i:Item){launchFocus(taskLink(i))}
- const activeGoal=selectedGoal(plan),track=activeGoal.id,color=goalColor(activeGoal),allItems=plan.items,items=goalItems(plan),days=week(day),count=details(report).stats.current
+ const activeGoal=selectedGoal(plan),track=activeGoal.id,color=goalColor(activeGoal),allItems=plan.items,items=goalItems(plan),days=week(day),studyStats=details(report).stats,count=studyStats.current
  const subjects=activeGoal.subjects,exam=examFor(activeGoal.kind),catalogProgress=examProgress(plan),topicCards=subjectStats(plan).map(c=>{const r=catalogProgress?.subjectRows.find(r=>r.subject.name===c.name);return r?{...c,total:r.total,done:r.completed}:c}),supportsPYQ=activeGoal.kind==='gate'||!!exam
  const dialog=useRef<HTMLDialogElement>(null)
  const selected=items.filter(i=>i.date===day&&scheduled(i)).sort(order)
@@ -143,7 +143,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const active=day===today
  const isNew=!items.some(i=>i.id===edit?.id)
  const defaultKind:Kind=page===7?'Mock test':page===8?'Revision':page===3?'Goal':page===6?'PYQ':'Topic'
- useEffect(()=>{const id=setInterval(()=>{const d=stamp();if(d!==today){if(active)setDay(d);setToday(d)}},30000);return ()=>clearInterval(id)},[today,active])
+ useEffect(()=>{const id=setInterval(()=>{const d=stamp(new Date(),raw.studyZone);if(d!==today){if(active)setDay(d);setToday(d)}},30000);return ()=>clearInterval(id)},[today,active,raw.studyZone])
  useEffect(()=>{if(modal){if(!dialog.current?.open)dialog.current?.showModal();dialog.current?.scrollTo(0,0)}else dialog.current?.close()},[modal,edit?.id])
  useEffect(()=>{
   const route=()=>{
@@ -243,7 +243,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   if(modal==='settings'){
    const name=String(form.get('name')).trim()
    if(!name)return setError('Enter a name.')
-   save({...plan,name},"Settings saved");return
+   const studyZone=String(form.get('zone'))
+   const streakMinutes=Number(form.get('minimum'))
+   save({...plan,name,studyZone,streakMinutes},"Settings saved",()=>{const d=stamp(new Date(),studyZone);setToday(d);setDay(d)});return
   }
   if(!edit)return
   if(edit.track!==track)return setError('Switch to the original preparation goal before saving.')
@@ -310,7 +312,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  return <>{checklist&&focus.ready&&<GettingStarted dailyHours={activeGoal.dailyHours} finished={focus.data.rows.some(pomodoro)} invited={invited}
   edit={()=>setModal('manage')} start={()=>openWorld(emptyLink(track))} invite={()=>go(17)} dismiss={()=>dismiss(true)}/>}
  <FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>
- {exam&&<ExamOverview exam={exam} plan={plan} goal={activeGoal} today={today} open={()=>go(10)} topics={()=>go(4)}/>}
+ {exam&&<ExamOverview compact exam={exam} plan={plan} goal={activeGoal} today={today} open={()=>go(10)} topics={()=>go(4)}/>}
  <div className="between wrap subject-heading"><h2>{activeGoal.name} preparation</h2><button className="link" onClick={()=>setModal('subject')}><Plus/>Add subject</button></div>
  {!topicCards.length?<section className="panel empty subject-empty"><strong>No subjects yet</strong><p>Build your own preparation categories and topics.</p><button className="btn primary" onClick={()=>setModal('subject')}><Plus/>Add your first subject</button></section>:<div className="cards dynamic-cards">{topicCards.map((c,t)=>{
  const pct=c.total?Math.round(100*c.done/c.total):0
@@ -364,7 +366,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="asidefoot">
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>
- <div className="dots">{week(today).map(d=><span key={d} className={d<=today&&items.some(i=>studied(i)&&i.actual>0&&i.done===d)?'hit':d===today?'now':''}>{dayName(d)[0]}</span>)}</div></button>
+ <div className="dots">{week(today).map(d=><span key={d} className={d<=today&&studyStats.dates.has(d)?'hit':d===today?'now':''}>{dayName(d)[0]}</span>)}</div></button>
  <button className="profile" onClick={()=>{setMenu(false);setModal('settings')}}><span className="avatar">{plan.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span><b>{plan.name}</b><small>{activeGoal.name}</small></span><Settings/></button></div></aside>
  <main><div className="inner">
  <div className="mobile"><button className="icon" aria-label="Menu" onClick={()=>setMenu(true)}><Menu/></button><Brand onHome={()=>go(0)}/><div className="mobile-tools"><button className="mobilecount" aria-label="Study streak" onClick={()=>go(2)}><Flame fill="#ff8c44"/>{count}</button><ThemeToggle/></div></div>
@@ -376,7 +378,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
  <div className="actions">{page>=13?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></>}</div></header>
  {page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- <Community markInvited={checklist&&!invited?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
+ <Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}
@@ -386,12 +388,15 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="between"><h2>{modal==='delete-account'?'Delete my account':modal==='alerts'?'Reminders':modal==='exam'?activeGoal.name+' countdown':modal==='manage'?'Manage goals':modal==='subject'?'Add subject':prompt?'Plan your revisions':modal==='settings'?'Settings':modal==='copy'?'Copy week':remove?'Delete item?':isNew?isLog?'Log session':'Add '+(edit?.kind.toLowerCase()||'task'):'Edit '+edit?.kind.toLowerCase()}</h2><button type="button" className="icon" onClick={close} disabled={saving} aria-label="Close"><X/></button></div>
  {modal==='alerts'?<Alerts today={today} events={events} show={show}/>:modal==='exam'?<>
  <label>Target date<input type="date" required name="examDate" defaultValue={activeGoal.targetDate}/></label>
- <p className="muted">{exam?examDateNote(exam,activeGoal.examSettings?.year,activeGoal.targetDate):'Choose your target date. Verify official dates yourself.'} The countdown uses India Standard Time.</p>
+ <p className="muted">{exam?examDateNote(exam,activeGoal.examSettings?.year,activeGoal.targetDate):'Choose your target date. Verify official dates yourself.'} Calendar · {plan.studyZone||'Asia/Kolkata'}.</p>
  </>:modal==='delete-account'?<div className="account-danger"><p>This permanently deletes your login, saved plan, progress, habits, notes and journal photos. It cannot be undone.</p><label>Type DELETE to confirm<input name="confirmation" required pattern="DELETE" autoComplete="off" placeholder="DELETE" disabled={saving}/></label>{saving&&<p role="status">Deleting your account…</p>}{reauth&&<a className="btn" href="/login?account=1">Sign in again to verify identity</a>}</div>:modal==='manage'?<ManageGoals plan={plan} today={today} saving={saving} save={(data,msg)=>{void save(data,msg,()=>go(0))}}/>:modal==='subject'?<label>Subject or preparation category<input name="subject" required maxLength={85} autoFocus placeholder="e.g. Current affairs"/></label>:modal==='settings'?<>
  <AppearanceSettings/>
+ <label>Personal time zone<select name="zone" defaultValue={plan.studyZone||'Asia/Kolkata'}>{[...new Set(['Asia/Kolkata','UTC',...Intl.supportedValuesOf('timeZone')])].map(z=><option key={z}>{z}</option>)}</select></label>
+ <label>Daily streak minimum (minutes)<input type="number" min="1" max="1440" required name="minimum" defaultValue={plan.streakMinutes||15}/></label>
+ <small>Changing these settings recalculates personal streaks from saved focus time. Community streaks require 15 minutes.</small>
  <SignOut disabled={saving}/>
  <label>Name<input required maxLength={45} defaultValue={plan.name} name="name"/></label>
- <button type="button" className="btn" onClick={()=>setModal('manage')}><Target/>Manage goals</button><p className="muted">Your plan uses India Standard Time. Timer sessions log actual study time. Marking a timed task complete does not add its estimate.</p><div className="account-danger"><a className="link" href="/privacy">Privacy notice</a><button type="button" className="btn danger" disabled={saving} onClick={()=>{setError('');setModal('delete-account')}}><Trash2/>Delete my account</button></div></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
+ <button type="button" className="btn" onClick={()=>setModal('manage')}><Target/>Manage goals</button><p className="muted">Your personal calendar uses {plan.studyZone||'Asia/Kolkata'}. Community days use IST. Timer sessions log actual study time. Marking a timed task complete does not add its estimate.</p><div className="account-danger"><a className="link" href="/privacy">Privacy notice</a><button type="button" className="btn danger" disabled={saving} onClick={()=>{setError('');setModal('delete-account')}}><Trash2/>Delete my account</button></div></>:modal==='copy'?<p>Copy {currentWeek.length} tasks to {fmt(shift(days[0],7))} – {fmt(shift(days[6],7))}? These will be new, pending items. Existing tasks stay in place.</p>:remove?<p>Delete “{edit?.title}” and its recorded progress? This cannot be undone.</p>:edit&&<>
  {prompt&&<div className="review-intro"><strong>{edit.title}</strong><p className="muted">Study logged. Pick dates for 30-minute reviews. You can edit each one in the queue.</p></div>}
  {!prompt&&<>
  <div className="pair">{isNew&&!reviews.length&&<label>Type<Select label="Type" value={edit.kind} options={kinds.filter(k=>supportsPYQ||k!=='PYQ')} change={v=>{const kind=v as Kind;patch({kind,score:'',mistakes:undefined,pyq:undefined,mockRows:undefined,topicDetails:undefined,relatedTopicId:undefined,minutes:kind==='Mock test'&&exam?.tools?.structuredMocks?180:edit.minutes||30,date:kind==='Session'?today:edit.date||day,done:'',actual:0})}}/></label>}

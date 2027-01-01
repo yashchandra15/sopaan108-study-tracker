@@ -34,6 +34,18 @@ begin
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2));
  a:=public.sc_read(u,4,q);
  if (a#>>'{board,count}')::int is distinct from 2 or a#>>'{board,rows,1,rank}' is distinct from '1' or a#>>'{board,mine,ms}' is distinct from '1500000' or a#>>'{board,mine,pomodoros}' is distinct from '1' or a::text like '%secret-note%' then raise exception 'aggregate, privacy, year or tie error';end if;
+ -- Synthetic day totals in this rollback-only test isolate aggregation from timer validation.
+ begin
+  update public.sc_credits set ms=63000000 where owner=u;
+  a:=public.sc_read(u,4,q);
+  if a#>>'{board,mine,ms}' is distinct from '57600000' then raise exception 'cap'; end if;
+  update public.sc_credits set ms=899999 where owner=u;
+  if public.sc_read(u,4,q)#>>'{board,mine,days}' is distinct from '0' then raise exception 'short streak'; end if;
+  update public.sc_credits set ms=900000 where owner=u;
+  if public.sc_read(u,4,q)#>>'{board,mine,days}' is distinct from '1' then raise exception 'threshold'; end if;
+  raise sqlstate 'T0001';
+ exception when sqlstate 'T0001' then null;
+ end;
  g:=(public.sc_change(u,4,'{"op":"create","name":"Testing","description":"","private":true,"photo":"","hours":10}')->>'circle')::uuid;
  if jsonb_array_length(public.sc_read(v,4,q)->'circles')<>0 then raise exception 'private discovery';end if;
  begin perform public.sc_read(v,4,q||jsonb_build_object('circle',g));exception when raise_exception then denied:=true;end;

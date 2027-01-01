@@ -7,7 +7,7 @@ export function GettingStarted({dailyHours,finished,invited,edit,start,invite,di
  const steps=[
   {label:'Set a daily goal',done:dailyHours>0,action:edit,hint:dailyHours>0?duration(dailyHours*60)+' · Edit':'Manage goals'},
   {label:'Finish one Pomodoro',done:finished,action:start,hint:finished?'Completed':'Open timer'},
-  {label:'Invite a buddy',done:invited,action:invite,hint:invited?'Invitation sent':'Find study buddies'}
+  {label:'Invite a buddy',done:invited,action:invite,hint:invited?'Connected':'Connect with a buddy'}
  ]
  const count=steps.filter(s=>s.done).length
  if(count===steps.length)return null

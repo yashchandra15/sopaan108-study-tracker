@@ -10,11 +10,12 @@ import {Meter} from '../focus/stats'
 function Movement({r}:{r:Row}){
  return r.move?<small aria-label={(r.move>0?'Up ':'Down ')+Math.abs(r.move)} className={r.move>0?'sc-up':'sc-down'}>{r.move>0?<ArrowUp/>:<ArrowDown/>}{Math.abs(r.move)}</small>:<small>{r.move===0?'—':'New'}</small>
 }
+import {percentage} from '../metrics'
 function scoreText(r:Row,metric:Filters['metric']){
  if(metric==='time')return time(r.ms)
  if(metric==='consistency'||metric==='streak')return quantity(r.score,'day')
  if(metric==='cycles')return quantity(r.score,'round')
- return String(r.score)+(metric==='goal'?'%':' completed')
+ return String(metric==='goal'?percentage(r.score):r.score)+(metric==='goal'?'%':' completed')
 }
 export function InviteBuddy({go}:{go:Context['go']}){
  return <button className="btn" onClick={()=>go(17)}>Invite a buddy</button>
@@ -34,7 +35,7 @@ export function RankTable({board,metric='time',invite}:{board:Board,metric?:Filt
  <tbody>{list.map(r=><tr key={r.handle} className={r.mine?'sc-self':''}>
  <td><b>#{r.rank}</b><Movement r={r}/></td><td><button onClick={()=>show(r.handle)}><Identity person={r}/></button>{r.mine&&<small>You</small>}{r.active&&<small className="sc-live">Focusing</small>}</td>
  <td><b>{scoreText(r,metric)}</b><progress value={r.score} max={Math.max(1,list[0].score)}/></td>
- <td>{time(r.total)}</td><td>{time(r.today)}</td><td>{r.rounds}</td><td>{r.streak}d</td><td>{r.goal}%<progress max={100} value={r.goal}/></td>
+ <td>{time(r.total)}</td><td>{time(r.today)}</td><td>{r.rounds}</td><td>{r.streak}d</td><td>{percentage(r.goal)}%<progress max={100} value={r.goal}/></td>
  </tr>)}</tbody></table></div>
  <small>{quantity(board.count,'participant')} · Top 100 and your row. Select a name to compare shared records. Ties share a rank.</small></>
 }
@@ -46,6 +47,7 @@ export function Ranking({ctx,filters,filter}:{ctx:Context,filters:Filters,filter
  <label>Period<select value={period} onChange={e=>filter({period:e.target.value as Filters['period']})}>{Object.entries(periods).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
  <label>Rank by<select value={metric} onChange={e=>filter({metric:e.target.value as Filters['metric']})}>{Object.entries(metrics).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label></div>
  <p>Focus time, rounds and study days follow the selected period. Streaks and daily targets reflect today. Challenges use this week. Arrows compare the previous period using current participants. All time compares with the end of last week.</p>
+ {!!data.board.mine?.extra&&<p>Today · {time(data.board.mine.today)} ranked · {time(data.board.mine.extra)} additional timer time in personal progress.</p>}
  <RankTable board={data.board} metric={metric} invite={<InviteBuddy go={ctx.go}/>}/>
  </section>
 }

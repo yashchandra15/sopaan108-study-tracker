@@ -3,22 +3,22 @@ import {useState,type FormEvent} from 'react'
 import {BookOpen,CalendarDays,ExternalLink,Plus,ClipboardList} from 'lucide-react'
 import {examProgress,fmt,importExamTopics,missingExamTopics,updatePreparationGoal,examSettingsSchema,type UniversalPlan,type PreparationGoal} from './model'
 import {firstPhase,phaseLabel,resourceUrl,examDateNote,type ExamCatalogEntry,type ExamResource,type ExamSettings} from './exams'
-import {diffDays} from './study'
+import {countdown,percentage} from './metrics'
 
 type Save=(data:UniversalPlan,message:string)=>void
 type Props={exam:ExamCatalogEntry;plan:UniversalPlan;goal:PreparationGoal;today:string}
-const pct=(n:number,d:number)=>d?Math.min(100,Math.round(100*n/d)):0
+const pct=(n:number,d:number)=>d?Math.min(100,percentage(n,d)):0
 const hours=(minutes:number)=>Number((minutes/60).toFixed(2))
 const label=(s:string)=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').replaceAll(/[-_]/g,' ').replace(/^./,c=>c.toUpperCase())
 function Meter({value,max}:{value:number;max:number}){return <div className="meter" role="progressbar" aria-label="Completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct(value,max)}><i className="bg0" style={{width:pct(value,max)+'%'}}/></div>}
 function Countdown({name,date,today}:{name:string;date:string;today:string}){
- const days=diffDays(date,today)
- return <div className="exam-count c3"><CalendarDays/><div><strong>{name}</strong><small>{fmt(date,{day:'numeric',month:'short',year:'numeric'})}</small></div><b>{days>0?days+' days left':days===0?'Today':'Date passed'}</b></div>
+
+ return <div className="exam-count c3"><CalendarDays/><div><strong>{name}</strong><small>{fmt(date,{day:'numeric',month:'short',year:'numeric'})}</small></div><b>{countdown(date,today)}</b></div>
 }
-export function ExamOverview({exam,plan,goal,today,open,topics}:Props&{open:()=>void;topics:()=>void}){
+export function ExamOverview({exam,plan,goal,today,open,topics,compact}:Props&{compact?:boolean;open:()=>void;topics:()=>void}){
  const p=examProgress(plan,goal)!
  return <section className="panel exam-overview"><div className="between wrap"><h2>{exam.stream} · {goal.examSettings?.year??exam.cycle.label}</h2><button className="link" onClick={open}>Exam details & study plan <ExternalLink/></button></div>
- <div className="exam-countdowns">{Object.entries(p.settings.phaseDates).map(([phase,date])=><Countdown key={phase} name={phaseLabel(phase)} date={date} today={today}/>)}</div>
+ {!compact&&<div className="exam-countdowns">{Object.entries(p.settings.phaseDates).map(([phase,date])=><Countdown key={phase} name={phaseLabel(phase)} date={date} today={today}/>)}</div>}
  <p className="muted exam-note">{examDateNote(exam,goal.examSettings?.year,goal.targetDate)} You can edit dates in Exam details.</p>
  <div className="exam-kpis"><button className="exam-kpi" onClick={topics}><small>Overall syllabus</small><strong>{p.percent}%</strong><span>{p.completed} of {p.total} selected syllabus topics</span><Meter value={p.completed} max={p.total}/></button><button className="exam-kpi" onClick={open}><small>Preparation plan</small><strong>{hours(p.actual)} / {p.targetHours}h</strong><span>{exam.studyPlan.totalHours} hour default · customizable</span><Meter value={p.actual} max={p.targetHours*60}/></button></div>
  </section>

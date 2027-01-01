@@ -1,7 +1,8 @@
 'use client'
 import {useState} from 'react'
 import {Award} from 'lucide-react'
-import {duration,fmt,goalItems,monday,scheduled,selectedGoal,shift,type Item,type UniversalPlan} from '../model'
+import {quantity} from '../metrics'
+import {syllabusCounts,duration,fmt,goalItems,monday,scheduled,selectedGoal,shift,type Item,type UniversalPlan} from '../model'
 import {complete,dateOf,minute,percentage,projection,pieces,pomodoro,rewards,summary,total,type Session} from './core'
 import {type Focus} from './sync'
 import type {Actions} from './records'
@@ -10,11 +11,11 @@ export type ReportProps={focus:Focus,plan:UniversalPlan,today:string}
 export function details({focus,plan,today}:ReportProps){
  const goal=selectedGoal(plan),items=goalItems(plan),rows=focus.data.rows.filter(s=>s.track===goal.id)
  const targets=focus.data.state.prefs.targets[goal.id]??{month:Math.ceil(goal.dailyHours*30),freeze:0}
- const stats=summary(items,rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id))
+ const stats=summary(items,rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id),plan.streakMinutes,plan.studyZone)
  return {goal,items,rows,stats,targets,target:goal.dailyHours*60}
 }
 export function Meter({name,value,max,unit='time'}:{name:string,value:number,max:number,unit?:string}){
- const pct=unit==='time'&&max>0?Math.round(value/max*10000)/100:percentage(value,max),show=unit==='time'?duration:(n:number)=>String(n)
+ const pct=percentage(value,max),show=unit==='time'?duration:(n:number)=>String(n)
  return <div className="fw-meter"><div><b>{name}</b><strong>{pct}%</strong></div><div className="meter"><i style={{width:Math.min(100,pct)+'%'}}/></div><small>{show(value)} of {show(max)} {unit==='time'?'':unit}</small></div>
 }
 export function Grid({values}:{values:Record<string,string|number>}){
@@ -36,7 +37,7 @@ export function Analytics(props:ReportProps){
  const a=range==='Today'?today:range==='This week'?monday(today):range==='This month'?today.slice(0,7)+'-01':range==='This year'?today.slice(0,4)+'-01-01':start
  const b=range==='Custom'?end:today
  const inside=(d:string)=>!!a&&!!b&&d>=a&&d<=b&&d<=today
- const subset=rows.filter(s=>inside(dateOf(s.end)))
+ const subset=rows.filter(s=>inside(dateOf(s.end,props.plan.studyZone)))
  const studied=items.filter(i=>inside(i.done)&&i.actual>0&&(scheduled(i)||i.kind==='Session'))
  const subjects=new Map<string,number>(),topics=new Map<string,number>(),hours=new Map<string,number>(),days=new Map<string,number>()
  const add=(m:Map<string,number>,k:string,n:number)=>m.set(k,(m.get(k)||0)+n)
@@ -54,12 +55,12 @@ export function Analytics(props:ReportProps){
  let timed=0
  const actual=new Map<string,number>()
  for(const s of rows){
-  const credit=[...pieces(s)].reduce((v,[d,n])=>v+(inside(d)?n/minute:0),0)
+  const credit=[...pieces(s,props.plan.studyZone)].reduce((v,[d,n])=>v+(inside(d)?n/minute:0),0)
   timed+=credit
   for(const id of new Set([s.topic,s.task]))if(id&&credit)add(actual,id,credit)
   for(const [lo,hi] of s.spans)for(let t=lo;t<hi;){
    const h=Math.floor((t+330*minute)/(60*minute)),next=Math.min(hi,(h+1)*60*minute-330*minute)
-   if(inside(dateOf(t)))add(hours,String(h%24).padStart(2,'0')+':00', (next-t)/minute)
+   if(inside(dateOf(t,props.plan.studyZone)))add(hours,String(h%24).padStart(2,'0')+':00', (next-t)/minute)
    t=next
   }
  }
@@ -71,16 +72,18 @@ export function Analytics(props:ReportProps){
   const h=new Date(s.start+330*minute).getUTCHours()
   const label=h<5?'overnight':h<12?'in the morning':h<17?'in the afternoon':'in the evening'
   if(!periods.has(label))periods.set(label,new Set())
-  periods.get(label)!.add(dateOf(s.start))
+  periods.get(label)!.add(dateOf(s.start,props.plan.studyZone))
  }
  const slots=[...periods].sort((a,b)=>b[1].size-a[1].size)
  const first=year+'-01-01',cells=(Date.parse((year+1)+'-01-01')-Date.parse(first))/86400000
- const syllabus=items.filter(i=>i.kind==='Topic'),work=items.filter(i=>scheduled(i)&&i.kind!=='Topic')
+ const syllabus=syllabusCounts(props.plan),work=items.filter(i=>scheduled(i)&&i.kind!=='Topic')
  return <div className="fw fw-report">
- <section className="panel"><div className="fw-line"><h2>Study progress</h2><small>{goal.name} · IST</small></div>
- <Grid values={{Today:duration(stats.today),'This week':duration(stats.week),'This month':duration(stats.month),'All time':duration(stats.all),'Current streak':stats.current+' days','Best streak':stats.best+' days'}}/>
+ <section className="panel"><div className="fw-line"><h2>Study progress</h2><small>{goal.name} · {props.plan.studyZone||'Asia/Kolkata'}</small></div>
+ <Grid values={{Today:duration(stats.today),'This week':duration(stats.week),'This month':duration(stats.month),'All time':duration(stats.all),'Current streak':quantity(stats.current,'day'),'Best streak':quantity(stats.best,'day')}}/>
+ <details><summary title="Only recorded focus and stopwatch minutes count. Pauses, breaks and manual entries are excluded.">{stats.remaining?'Study '+quantity(stats.remaining,'more minute')+' to qualify today':'Streak goal met today'}</summary>
+ <p>Accumulate {props.plan.streakMinutes||15} minutes of focus or stopwatch time in a calendar day. Breaks, pauses and manual entries do not count. Adjust your personal minimum in Settings.</p></details>
  <div className="fw-pair"><Meter name="Daily study time" value={stats.today} max={target}/><Meter name="Weekly study time" value={stats.week} max={target*7}/>
- {!!syllabus.length&&<Meter name="Syllabus" value={syllabus.filter(i=>i.done).length} max={syllabus.length} unit="topics"/>}
+ {Object.entries(syllabus).map(([key,v])=><Meter key={key} name={key==='official'?'Official syllabus':key==='personal'?'Personal topics':'Total topics'} value={v.done} max={v.total} unit="topics"/>)}
  {!!work.length&&<Meter name="Task completion" value={work.filter(i=>i.done).length} max={work.length} unit="tasks"/>}</div></section>
  <section className="panel"><div className="fw-line"><h2>Focus analytics</h2><select aria-label="Report range" value={range} onChange={e=>set(e.target.value)}>{['Today','This week','This month','This year','Custom'].map(m=><option key={m}>{m}</option>)}</select></div>
  {range==='Custom'&&<div className="fw-pair"><label>From<input type="date" max={b} value={start} onChange={e=>from(e.target.value)}/></label><label>Through<input type="date" min={a} max={today} value={end} onChange={e=>to(e.target.value)}/></label></div>}
@@ -103,15 +106,15 @@ export function Analytics(props:ReportProps){
  </div>
 }
 export function Challenges(props:ReportProps&Pick<Actions,'savePlan'|'saving'>){
- const {goal,targets,target}=details(props),{focus,today}=props
+ const {goal,targets,target}=details(props),{focus,today,plan}=props
  const rows=focus.confirmed.rows.filter(s=>s.track===goal.id)
  const prefs=focus.data.state.prefs,weekly=prefs.weeklyFreeze||[],enabled=weekly.includes(goal.id),challenges=prefs.challenges||[]
  const mine=challenges.filter(c=>c.track===goal.id)
- const {level,xp,badges}=rewards(rows,today)
- const stats=summary(projection(rows,today),rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id))
+ const {level,xp,badges}=rewards(rows,today,plan.streakMinutes,plan.studyZone)
+ const stats=summary(projection(rows,today,plan.studyZone),rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id),plan.streakMinutes,plan.studyZone)
  return <div className="fw-stack"><section className="panel"><h2>Level {level} · {xp} XP</h2>
  <p>{focus.owner==='guest'?'Guest sessions earn local rewards only. Timer sessions':'Verified focus sessions'} earn 1 XP per full minute and 5 extra per completed Pomodoro. Every 500 XP unlocks a level.</p>
- <Grid values={{'Focus streak':stats.current+' days','Best streak':stats.best+' days','Longest session':duration(rows.reduce((n,s)=>Math.max(n,total(s.spans)/minute),0)),'Best day':duration(Math.max(0,...stats.days.values()))}}/>
+ <Grid values={{'Focus streak':quantity(stats.current,'day'),'Best streak':quantity(stats.best,'day'),'Longest session':duration(rows.reduce((n,s)=>Math.max(n,total(s.spans)/minute),0)),'Best day':duration(Math.max(0,...stats.days.values()))}}/>
  <Meter name="Daily challenge" value={stats.today} max={target}/><Meter name="Weekly challenge" value={stats.week} max={target*7}/><Meter name="Monthly challenge" value={stats.month} max={targets.month*60}/>
  {focus.owner==='guest'&&<form className="fw-line" onSubmit={e=>{
   e.preventDefault()

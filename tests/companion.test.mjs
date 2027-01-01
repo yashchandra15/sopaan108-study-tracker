@@ -1,0 +1,50 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+const require = createRequire(import.meta.url)
+const ts = require('typescript')
+// Load the original TS model exactly as used by Next.js.
+require.extensions['.ts'] = (module, file) => {
+  const source = readFileSync(file, 'utf8')
+  module._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,file)
+}
+const model=require('../app/model.ts'), core=require('../app/focus/core.ts'), m=require('../app/metrics.ts')
+const {buddyLists}=require('../app/community/model.ts')
+const today='2027-01-01'
+const create=(kind='gate-cse')=>model.createUniversalPlan(today,[{...model.newGoalDraft(kind),targetDate:'2027-02-06',name:'My goal'}],'Student')
+test('countdown separates dates from horizon',()=>{
+ assert.deepEqual(['2027-02-06','2027-01-02',today,'2026-01-01',''].map(d=>m.countdown(d,today)),['36 days left','1 day left','Target today','Target passed','Set target date'])
+})
+test('format small fractions, units, denominator and plural',()=>{
+ assert.deepEqual([30,60,90.413,480].map(m.compactTime),['30m','1h','1h 30m','8h'])
+ assert.deepEqual([18.84,50,100,Infinity,NaN].map(n=>m.percentage(n)),[18.8,50,100,0,0])
+ assert.equal(m.percentage(100,0),0);assert.equal(m.quantity(1,'task'),'1 task')
+})
+test('official topics keep identity through same-name personal additions and removal',()=>{
+ for(const kind of ['gate-cse','nabard','custom','upsc','banking','ssc','placements','coding']){
+ const p=create(kind),a=model.syllabusCounts(p)
+ p.items.push({...model.blank('Topic',4,'','personal'),title:p.items[0]?.title||'Topic',group:p.items[0]?.group||'',done:today})
+ const b=model.syllabusCounts(p)
+ assert.deepEqual(a.official,b.official);assert.equal(b.combined.total,a.combined.total+1)
+ assert.equal(b.personal.done,1);p.items.pop();assert.deepEqual(model.syllabusCounts(p),a)
+ }
+})
+test('timer fragments accumulate once with a configurable minimum and no manual or future credit',()=>{
+ const s=(id,min)=>({id,track:4,spans:[[Date.parse(today),Date.parse(today)+min*60000]]})
+ const one=s('a',5),two=s('b',10)
+ two.spans=two.spans.map(span=>span.map(t=>t+360000))
+ const items=core.projection([one,two,two],today)
+ assert.equal(items.length,2);assert.equal(core.summary(items,[],today).current,1)
+ assert.equal(core.summary(items,[],today,0,false,16).current,0)
+ assert.equal(core.summary([items[0],{...items[1],id:'manual'},{...items[1],done:'2027-01-02'}],[],today).remaining,10)
+})
+test('calendar splits at midnight including DST days',()=>{
+ const a=Date.parse('2027-03-14T04:55Z'),b=Date.parse('2027-03-15T04:05Z')
+ assert.deepEqual([...core.pieces({spans:[[a,b]]},'America/New_York').values()].map(n=>n/60000),[5,1380,5])
+ assert.equal(core.dateOf(a,'Asia/Kolkata'),'2027-03-14')
+})
+test('one card per stable profile including accepted and pending',()=>{
+ const me={studentId:'a',handle:'student'}
+ assert.deepEqual(buddyLists({friends:[{...me,accepted:true}],students:[me,me]},true),{matches:[me],others:[]})
+})

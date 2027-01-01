@@ -1,9 +1,9 @@
-import {shift,at,mistakeTags,legacyTargetDate,mockSummary,type Item} from './model'
+import {shift,mistakeTags,legacyTargetDate,mockSummary,type Item} from './model'
 
 export const examDefault=legacyTargetDate
 export const intervals=[1,3,7,21]
 export const suggested=(base:string)=>intervals.map(n=>shift(base,n))
-export const diffDays=(date:string,today:string)=>(at(date).getTime()-at(today).getTime())/86400000
+export {daysBetween as diffDays} from './metrics'
 
 export function scorePercent(input:string){
  const m=input.trim().match(/^(\d+(?:\.\d+)?)\s*(?:%|\/\s*(\d+(?:\.\d+)?))?$/)

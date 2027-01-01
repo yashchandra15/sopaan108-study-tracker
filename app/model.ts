@@ -21,14 +21,16 @@ export const defaultMockRows=():MockRow[]=>mockSections.flatMap(section=>mockTyp
 const mistake=z.object({topicId:z.string().max(100).optional(),subject:z.string().trim().min(1).max(85),tag:z.enum(mistakeTags),count:z.number().int().min(1).max(999)})
 export type Mistake=z.infer<typeof mistake>
 export const entry=z.object({
+ labels:z.array(z.object({name:z.string().trim().min(1).max(30),color:z.string().regex(/^#[0-9a-f]{6}$/i)})).max(12).optional(),
+ repeat:z.enum(['Never','Daily','Weekdays','Weekly']).optional(),template:z.boolean().optional(),
  parentId:z.string().max(100).optional(),pomodoros:z.number().int().min(1).max(96).optional(),
  mistakes:z.array(mistake).max(100).optional(),
  syllabusTopicId:z.string().max(100).optional(),
  topicDetails:topicDetails.optional(),pyq:pyqStatsSchema.optional(),mockRows:z.array(mockRowSchema).max(18).refine(r=>new Set(r.map(v=>[v.section,v.type,v.marks].join('|'))).size===r.length).optional(),revisionOf:z.string().max(100).optional(),relatedTopicId:z.string().max(100).optional(),
  id:z.string().max(100),title:z.string().trim().min(1).max(140),kind:z.enum(kinds),track:z.number().int().min(0).max(1000000),
  group:z.string().max(85),date:day,time:z.string().max(5),deadline:day,priority:z.enum(["Normal","High","Low"]),
- minutes:z.number().int().min(0).max(1440),notes:z.string().max(5000),done:day,score:z.string().max(32),actual:z.number().int().min(0).max(1440)
-})
+ minutes:z.number().int().min(0).max(1440),notes:z.string().max(5000),done:day,score:z.string().max(32),actual:z.number().min(0).max(1440)
+}).refine(i=>Number.isInteger(i.actual)||i.kind==='Session'&&i.id.startsWith('import:')&&Math.abs(i.actual*60000-Math.round(i.actual*60000))<0.00001)
 const dailyLog=z.object({value:z.number().finite().nonnegative().optional(),note:z.string().max(3500).optional(),photo:z.string().uuid().optional()})
 export const habitSchema=z.object({
  id:z.string().max(64),name:z.string().trim().min(1).max(50),icon:z.number().int().min(0).max(11),
@@ -59,7 +61,7 @@ const hoursSchema=z.number().finite().min(0).max(10000)
 export const examSettingsSchema=z.object({phaseDates:z.record(z.string().max(60),targetDateSchema),subjectHours:z.record(z.string().max(85),hoursSchema),revisionHours:hoursSchema,year:z.number().int().min(2027).max(2200).optional()})
 export const goalDraftSchema=z.object({kind:z.enum(goalKinds),name:z.string().trim().min(1).max(60),targetDate:targetDateSchema,dailyHours:z.number().min(.5).max(24),subjects:uniqueSubjects,examSettings:examSettingsSchema.optional()})
 export type GoalDraft=z.infer<typeof goalDraftSchema>
-export const preparationGoalSchema=goalDraftSchema.extend({id:z.number().int().min(0).max(1000000),archived:z.boolean().default(false)})
+export const preparationGoalSchema=goalDraftSchema.extend({taskOrder:z.array(z.string().max(100)).max(10000).optional(),id:z.number().int().min(0).max(1000000),archived:z.boolean().default(false)})
 export type PreparationGoal=z.infer<typeof preparationGoalSchema>
 export const universalOnboardingSchema=z.object({goals:z.array(goalDraftSchema).min(1).max(20)})
 export const planner=z.object({primaryGoal:primaryGoalSchema.optional(),examDate:day.optional(),habits:z.array(habitSchema).optional(),name:z.string().trim().min(1).max(45),goal:z.number().min(0.5).max(24),items:z.array(entry),goals:z.array(preparationGoalSchema).min(1).max(100).optional(),activeGoalId:z.number().int().min(0).max(1000000).optional()}).superRefine((p,ctx)=>{

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {AuthShell} from '../auth-ui'
 export const metadata={title:'Privacy | Sopaan108',description:'How Sopaan108 handles account and study data.'}
 export default function Privacy(){
@@ -9,6 +10,7 @@ export default function Privacy(){
  <h2>How information is used and shared</h2>
  <p>Sopaan108 uses the information to authenticate you, load and save your plan and journal, calculate reminders and progress, and display your selected goal. Supabase provides authentication, the database and file storage. Vercel hosts the app and handles web requests. Google processes sign-in if you choose it. Account emails are sent through Supabase Auth and its configured email delivery service.</p>
  <p>The application uses account-specific database and storage access rules. Calendar export downloads a file to your device; importing it into another service is your choice. The code contains no advertising or analytics integration. Hosting/provider dashboard settings may differ from the code.</p>
+ <p>Guest plans, music links and optional device diagnostics stay in this browser. Importing guest tasks or minutes into a signed-in plan requires confirmation. Public timer files and visited backgrounds and sounds can be cached for offline use. YouTube and Spotify players load only after permission and a playback request. These providers may receive connection details and use cookies. Withdraw permission in Sound Studio. <Link href="/terms">Terms of use</Link></p>
  <h2>Managing your information</h2>
  <p>You can edit your plan, goal and journal in the app. Settings includes Delete my account, which requests permanent removal of the signed-in account, its saved plan and journal photos. If removal cannot finish, you will be prompted to retry. Copies you exported, hosting logs and provider backups are not removed by this in-app action.</p>
  <h2>Details the site owner must verify</h2>

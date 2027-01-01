@@ -1,25 +1,25 @@
-import {sounds} from './core'
+import {sounds,type Settings} from './core'
 let ctx:AudioContext|undefined
 export function unlock(){
  ctx??=new AudioContext()
  if(ctx.state==='suspended')void ctx.resume()
  return ctx
 }
-export function chime(){
+export function chime(prefs?:Settings){
  try{
   const c=unlock(),at=c.currentTime
-  for(const f of [660,990]){
+  for(const f of prefs?.tone==='Glass'?[880,1320]:prefs?.tone==='Soft'?[440]:[660,990]){
    const osc=c.createOscillator(),level=c.createGain()
    osc.frequency.value=f;osc.connect(level).connect(c.destination)
-   level.gain.setValueAtTime(.08,at);level.gain.exponentialRampToValueAtTime(.0001,at+1.8)
+   level.gain.setValueAtTime(Math.max(.0001,.001*(prefs?.alarmLevel??80)),at);level.gain.exponentialRampToValueAtTime(.0001,at+1.8)
    osc.start();osc.stop(at+2)
   }
  }catch{/* visual notice remains available */}
 }
 const files=['lofi','rain','storm','forest','ocean','fire','','','','library','cafe','meditate']
-function source(c:AudioContext,k:number,gain:GainNode,onError:()=>void){
+function source(c:AudioContext,k:number,gain:GainNode,onError:()=>void,station:Settings['station']){
  if(files[k]){
-  const media=new Audio('/focus/'+files[k]+'.mp3')
+  const media=new Audio('/focus/'+(k===0&&station==='Terrace'?'terrace':files[k])+'.mp3')
   media.loop=true
   const node=c.createMediaElementSource(media)
   node.connect(gain)
@@ -47,18 +47,26 @@ function source(c:AudioContext,k:number,gain:GainNode,onError:()=>void){
 }
 export function mixer(){
  const playing=new Map<number,{gain:GainNode,stop:()=>void}>()
- function clear(k:number){const node=playing.get(k);node?.stop();node?.gain.disconnect();playing.delete(k)}
+ let last:Settings['station'],fade=false
+ function clear(k:number){
+  const node=playing.get(k);if(!node)return
+  playing.delete(k)
+  const end=()=>{node.stop();node.gain.disconnect()}
+  if(fade){node.gain.gain.setTargetAtTime(0,node.gain.context.currentTime,.12);setTimeout(end,650)}else end()
+ }
  return {
-  update(volumes:number[],onError:()=>void){
+  update(volumes:number[],onError:()=>void,prefs:Settings){
+   fade=prefs.fade!==false
+   if(last!==prefs.station){clear(0);last=prefs.station}
    const c=unlock()
    const scale=Math.max(1,volumes.reduce((a,b)=>a+b,0)/120)
    sounds.forEach((_,k)=>{
     if(!volumes[k])return clear(k)
     if(!playing.has(k)){
      const gain=c.createGain();gain.gain.value=0;gain.connect(c.destination)
-     playing.set(k,{gain,stop:source(c,k,gain,()=>{clear(k);onError()})})
+     playing.set(k,{gain,stop:source(c,k,gain,()=>{clear(k);onError()},prefs.station)})
     }
-    playing.get(k)!.gain.gain.setTargetAtTime(volumes[k]/100*(k>=12?.08:k>=6&&k<=8?.38:1)/scale,c.currentTime,.04)
+    playing.get(k)!.gain.gain.setTargetAtTime(volumes[k]/100*(k>=12?.08:k>=6&&k<=8?.38:1)/scale*((prefs.master??100)/100),c.currentTime,fade?.12:.01)
    })
   },
   stop(){playing.forEach((_,k)=>clear(k))}

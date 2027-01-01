@@ -182,3 +182,92 @@ test('habit ring uses completed count, ignores future records and keeps partial 
  assert.match(markup,/2 of 4 done today/);assert.match(markup,/50%/)
  assert.equal(model.habitData(habits[0],[],date).complete('2027-01-02'),false)
 })
+test('custom cycles, break ledger and ETA include breaks without adding study minutes',()=>{
+ const prefs={...initial().state.prefs,rounds:2}
+ let s=step(initial(),0,cmd('settings',{patch:{rounds:2}}))
+ for(const m of [0,30]){
+  s=step(step(s,m,begin()),m+25,act('expire'))
+  if(!m)s=step(step(s,25,begin('Short break')),30,act('expire'))
+ }
+ assert.equal(s.state.phase,'Long break')
+ assert.equal(s.state.breaks['4|'+date],5*minute)
+ assert.equal(core.estimateFinish(start,75,prefs,0),start+95*minute)
+ s=step(step(s,55,begin('Long break')),60,act('reset'))
+ assert.equal(s.state.breaks['4|'+date],5*minute)
+ assert.equal(summary(projection(s.rows,date),s.rows,date).today,50)
+ assert.equal(core.preferences.safeParse({...prefs,rounds:0}).success,false)
+})
+test('weekly freezes reset on Monday, never add study days and cannot bridge two misses in one week',()=>{
+ const days=['2026-12-28','2026-12-30','2027-01-01','2027-01-02','2027-01-03','2027-01-05']
+ assert.deepEqual(core.streaks(days,'2027-01-05',0,true),{current:4,best:4,used:1})
+ assert.equal(core.streaks(['2027-01-02','2027-01-05'],'2027-01-05',0,true).current,2)
+})
+test('task repeat rolls weekends forward and keeps labels, notes and estimates',()=>{
+ const {nextOccurrence}=require('../app/focus/labels.tsx')
+ const task={...item,kind:'Task',done:date,repeat:'Weekdays',template:true,deadline:'2027-01-02',actual:10,labels:[{name:'Revise',color:'#00aa55'}]}
+ const next=model.entry.parse(nextOccurrence(task,date,'new'))
+ assert.deepEqual([next.date,next.deadline,next.done,next.actual,next.template],['2027-01-04','2027-01-05','',0,false])
+ assert.deepEqual(next.labels,task.labels)
+ assert.equal(nextOccurrence({...task,done:''},date,'new'),null)
+})
+test('media links accept supported providers and exclude lookalike hosts, credentials and non-HTTPS URLs',()=>{
+ const {embed}=require('../app/focus/media.tsx')
+ assert.equal(embed('https://youtu.be/abcdefghijk?si=a').src,'https://www.youtube-nocookie.com/embed/abcdefghijk')
+ assert.equal(embed('https://open.spotify.com/playlist/abcdefghijklmnopqrstuv').provider,'Spotify')
+ for(const url of ['https://youtube.com.example.org/watch?v=abcdefghijk','http://youtu.be/abcdefghijk','https://a@youtu.be/abcdefghijk','javascript:void(0)'])assert.equal(embed(url),null)
+})
+test('guest import is scoped, preserves fractions, skips repeats and cannot grant verified rewards',()=>{
+ const {preview}=require('../app/focus/backup.tsx')
+ const at=Date.parse('2025-12-31T23:59:30+05:30')
+ const s={...one().rows[0],start:at,end:at+65000,spans:[[at,at+65000]]}
+ const file={format:'s108-focus-1',name:'Example',track:4,prefs:initial().state.prefs,items:[{...item,id:'new-task',kind:'Task'}],rows:[s],links:[]}
+ const other={...plan,activeGoalId:5}
+ const first=preview(file,other,[],date)
+ assert.equal(first.count,3)
+ assert.equal(first.next.items.filter(i=>i.track===5).length,3)
+ assert.equal(Math.round(first.minutes*60),65)
+ assert.equal(preview(file,first.next,[],date).count,0)
+ assert.equal(preview(file,other,[s],date).count,1)
+ assert.equal(rewards([],date).xp,0)
+ assert.throws(()=>preview({...file,rows:[{...s,spans:[[at,at+100000]]}]},other,[],date))
+ assert.throws(()=>preview({...file,items:[{...item,id:'focus:fake'}]},other,[],date))
+})
+test('study goal meter displays two decimal places where needed',()=>{
+ const react=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+ const {Meter}=require('../app/focus/stats.tsx')
+ assert.match(renderToStaticMarkup(react.createElement(Meter,{name:'Daily',value:50,max:240})),/20.83%/)
+})
+test('offline shell caches guest assets and audio ranges while bypassing private APIs',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const listeners={},cache=new Map(),origin='https://example.test'
+ const store={
+  match:async key=>cache.get(key)?.clone(),
+  add:async key=>cache.set(key,new Response('asset')),
+  put:async(key,res)=>cache.set(key,res)
+ }
+ const caches={open:async()=>store,match:store.match}
+ runInNewContext(readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),{
+  self:{addEventListener:(name,cb)=>listeners[name]=cb},caches,URL,Response,location:{origin},
+  fetch:async(path,options)=>{
+   if(path==='/timer'){
+    assert.equal(options.credentials,'omit')
+    return new Response('<script src="/_next/static/chunks/example.js"></script>',{headers:{'content-type':'text/html'}})
+   }
+   if(typeof path==='string'&&path.endsWith('.mp3'))return new Response('abcdef')
+   throw Error('offline')
+  }
+ })
+ await new Promise(resolve=>listeners.message({data:'cache-guest',waitUntil:resolve}))
+ assert.ok(cache.has('/timer')&&cache.has('/_next/static/chunks/example.js'))
+ const request=(path,mode='navigate',range='')=>{
+  let pending
+  listeners.fetch({request:{url:origin+path,method:'GET',mode,headers:new Headers(range?{range}:{})},respondWith:v=>pending=v})
+  return pending
+ }
+ for(const path of ['/api/focus','/api/planner','/api/journal','/auth/callback','/login','/timer?private=1'])assert.equal(request(path),undefined)
+ assert.match(await (await request('/timer')).text(),/example.js/)
+ const partial=await request('/focus/lofi.mp3','same-origin','bytes=1-3')
+ assert.equal(partial.status,206)
+ assert.equal(await partial.text(),'bcd')
+ assert.equal(await (await request('/focus/lofi.mp3','same-origin')).text(),'abcdef')
+})

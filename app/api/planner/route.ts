@@ -8,6 +8,7 @@ export async function PUT(req:Request){
  let body:unknown
  try{body=await req.json()}catch{return new Response(null,{status:400})}
  if(!body||typeof body!=='object'||!('data' in body)||!('version' in body))return new Response(null,{status:400})
+ if('owner' in body&&body.owner!==user.id)return new Response(null,{status:403})
  const {data,version}=body
  const checked=planner.safeParse(data)
  if(!checked.success||typeof version!=='number'||!Number.isSafeInteger(version)||version<1||version>=2147483647)return new Response(null,{status:400})

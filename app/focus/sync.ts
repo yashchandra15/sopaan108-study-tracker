@@ -17,7 +17,9 @@ function read(key:string):Local{return JSON.parse(localStorage.getItem(key)||'nu
 function exclusive<T>(key:string,fn:()=>T){
  return navigator.locks?navigator.locks.request(key,fn):Promise.resolve(fn())
 }
-export function useFocus(owner:string,plan:UniversalPlan){
+export const queuedPlan=(owner:string)=>'s108.plan.queue.'+owner
+export const guest='guest'
+export function useFocus(owner:string,plan:UniversalPlan,preset?:number){
  const key=storageKey(owner)
  const [data,set]=useState(initial),[confirmed,verify]=useState<Snapshot>(initial)
  const [ready,loaded]=useState(false),[status,report]=useState('Loading focus history…'),[message,tell]=useState('')
@@ -27,17 +29,17 @@ export function useFocus(owner:string,plan:UniversalPlan){
   try{set(replay(local,current.current))}
   catch{set(local.base);verify(local.base);loaded(true);report('Checking queued changes against your current plan…');return}
   verify(local.base);loaded(true)
-  report(local.warning||(local.pending.length?'Saved on device · syncing…':'Synced'))
- },[])
+  report(owner===guest?'Guest · saved on this device':local.warning||(local.pending.length?'Saved on device · syncing…':'Synced'))
+ },[owner])
  const persist=useCallback((local:Local)=>{
   const next=replay(local,current.current)
   localStorage.setItem(key,JSON.stringify(local))
   try{
    const r=next.state.run
-   localStorage.setItem('s108.clock',JSON.stringify(r?{until:r.since?deadline(r):0,paused:!r.since,watch:!r.planned,elapsed:elapsed(r,Date.now()),saved:Date.now()}:null))
+   if(owner!==guest)localStorage.setItem('s108.clock',JSON.stringify(r?{until:r.since?deadline(r):0,paused:!r.since,watch:!r.planned,elapsed:elapsed(r,Date.now()),saved:Date.now()}:null))
   }catch{/* optional offline clock */}
   display(local)
- },[key,display])
+ },[key,display,owner])
  const send=useCallback(async(command:Command,expected?:string)=>{
   try{
    await exclusive(key,()=>{
@@ -47,20 +49,36 @@ export function useFocus(owner:string,plan:UniversalPlan){
     const next=apply(view,e,current.current)
     const tail=local.pending.at(-1)
     if(local.pending.length>1&&command.type==='settings'&&tail?.command.type==='settings'&&Object.keys(command.patch).join()==='volumes'&&Object.keys(tail.command.patch).join()==='volumes')local.pending.pop()
-    local.pending.push(e);delete local.warning;persist(local)
+    if(owner===guest)local.base=next
+    else local.pending.push(e)
+    delete local.warning;persist(local)
     if(command.type==='control'&&view.state.run?.since&&e.at>=deadline(view.state.run)){
      const label=view.state.run.mode+' complete · '+next.state.phase+' next'
      tell(label)
-     if(view.state.prefs.bell)chime()
-     if(view.state.prefs.notify&&'Notification' in window&&Notification.permission==='granted'){
+     if(view.state.prefs.bell)chime(view.state.prefs)
+     if(view.state.prefs.notify&&(view.state.run.mode==='Focus'||view.state.prefs.breakReminder!==false)&&'Notification' in window&&Notification.permission==='granted'){
       try{new Notification('Sopaan108',{body:label})}catch{void navigator.serviceWorker?.ready.then(w=>w.showNotification('Sopaan108',{body:label}))}
      }
     }
    })
    trigger.current()
   }catch(error){tell(error instanceof Error?error.message:'Storage unavailable. Check your browser settings.')}
- },[key,persist])
+ },[key,persist,owner])
  useEffect(()=>{
+  if('serviceWorker' in navigator&&process.env.NODE_ENV==='production')void navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(w=>{
+   if(owner===guest)w.active?.postMessage('cache-guest')
+  }).catch(()=>{})
+  if(owner===guest){
+   const refresh=()=>display(read(key))
+   const changed=(e:StorageEvent)=>{if(e.key===key)refresh()}
+   const timer=setTimeout(()=>{try{
+    const local=read(key)
+    if(preset&&!local.base.state.run){local.base.state.prefs.focus=preset;local.base.state.phase='Focus';persist(local)}
+    else refresh()
+   }catch{report('Guest storage unavailable. Allow site storage and reload.')}},0)
+   window.addEventListener('storage',changed)
+   return ()=>{clearTimeout(timer);window.removeEventListener('storage',changed)}
+  }
   let alive=true,busy=false,again=false
   const abort=new AbortController()
   async function sync(){
@@ -71,6 +89,7 @@ export function useFocus(owner:string,plan:UniversalPlan){
      again=false
      const local=read(key),event=local.pending[0]
      if(!navigator.onLine){report('Offline · saved on this device');break}
+     if(localStorage.getItem(queuedPlan(owner))){report('Waiting for offline tasks to sync');break}
      const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(15000)])
      const revision=local.base.revision
      let refresh=!event,accepted=false,rejected=false
@@ -121,9 +140,9 @@ export function useFocus(owner:string,plan:UniversalPlan){
   Promise.resolve().then(()=>{if(alive){display(read(key));void sync()}}).catch(()=>report('Browser storage unavailable'))
   const db=browserClient()
   const channel=db.channel('focus-'+owner).on('postgres_changes',{event:'*',schema:'public',table:'focus_state',filter:'owner=eq.'+owner},visible).subscribe()
-  if('serviceWorker' in navigator&&process.env.NODE_ENV==='production')void navigator.serviceWorker.register('/sw.js').catch(()=>{})
-  return ()=>{alive=false;abort.abort();clearInterval(poll);window.removeEventListener('storage',changed);window.removeEventListener('online',sync);window.removeEventListener('offline',sync);document.removeEventListener('visibilitychange',visible);void db.removeChannel(channel)}
- },[owner,key,display,persist])
+  window.addEventListener('s108-plan-synced',sync)
+  return ()=>{alive=false;abort.abort();window.removeEventListener("s108-plan-synced",sync);clearInterval(poll);window.removeEventListener('storage',changed);window.removeEventListener('online',sync);window.removeEventListener('offline',sync);document.removeEventListener('visibilitychange',visible);void db.removeChannel(channel)}
+ },[owner,key,display,persist,preset])
  const {run,token}=data.state
  useEffect(()=>{
   if(!run?.since)return

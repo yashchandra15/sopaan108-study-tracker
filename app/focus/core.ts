@@ -4,13 +4,25 @@ import {blank, scheduled, shift, stamp, monday, type UniversalPlan,type Item} fr
 export const minute=60000
 export const modes=['Focus','Short break','Long break','Stopwatch'] as const
 export type Mode=typeof modes[number]
-export const rooms=['Japanese Zen Garden','Cozy Library','Rainy Night','Mountain Retreat','Space Station','Cyberpunk City','Forest Cabin','Beach Sunset','Himalayan Meditation Room','Minimal Workspace']
+export const rooms=['Japanese Zen Garden','Cozy Library','Rainy Night','Mountain Retreat','Space Station','Cyberpunk City','Forest Cabin','Beach Sunset','Himalayan Meditation Room','Minimal Workspace','Cloud Sea','Summit Trail','Misty Castle','Window Seat']
 export const sounds=['Lo-fi','Rain','Thunderstorm','Forest','Ocean','Fireplace','White noise','Brown noise','Pink noise','Library','Cafeteria','Meditation','Binaural 6 Hz','Binaural 10 Hz']
 const mix=z.array(z.number().int().min(0).max(100)).length(sounds.length)
 const minutes=z.number().int().min(1).max(240)
-const preferences=z.object({
+export const effects=['None','Rain','Snow','Stars','Fireflies','Particles','Clouds','Leaves','Shooting stars','Sunlight'] as const
+const percent=z.number().int().min(0).max(100)
+const opt=z.boolean().optional()
+export const preferences=z.object({
+ rounds:z.number().int().min(1).max(12).optional(),zen:opt,quotes:opt,clockHours:opt,shortcuts:opt,
+ accent:z.number().int().min(0).max(8).optional(),effect:z.enum(effects).optional(),intensity:percent.optional(),speed:percent.optional(),
+ brightness:percent.optional(),opacity:percent.optional(),blur:percent.optional(),size:percent.optional(),position:z.enum(['Left','Center','Right']).optional(),daylight:opt,
+ favouriteRooms:z.array(z.number().int().min(0).max(13)).max(14).optional(),
+ language:z.enum(['en','hi','ca']).optional(),master:percent.optional(),alarmLevel:percent.optional(),
+ tone:z.enum(['Chime','Glass','Soft']).optional(),pauseBreak:opt,fade:opt,station:z.enum(['Midnight','Terrace']).optional(),
+ breakReminder:opt,targetReminder:opt,studyReminder:opt,
+ weeklyFreeze:z.array(z.number().int().nonnegative()).max(100).optional(),
+ challenges:z.array(z.object({id:z.string().uuid(),track:z.number().int().nonnegative(),name:z.string().trim().min(1).max(70),start:z.string().date(),end:z.string().date(),minutes:z.number().int().min(1).max(525600)}).refine(x=>x.end>=x.start)).max(100).optional(),
  focus:minutes,short:minutes,long:minutes,autoFocus:z.boolean(),autoBreak:z.boolean(),bell:z.boolean(),notify:z.boolean(),
- room:z.number().int().min(0).max(9),motion:z.boolean(),lite:z.boolean(),hide:z.boolean(),
+ room:z.number().int().min(0).max(13),motion:z.boolean(),lite:z.boolean(),hide:z.boolean(),
  volumes:mix, mixes:z.array(z.object({name:z.string().trim().min(1).max(40),volumes:mix})).max(12),
  targets:z.record(z.string().regex(/^\d+$/),z.object({month:z.number().int().min(1).max(744),freeze:z.number().int().min(0).max(5)}))
 })
@@ -34,7 +46,7 @@ export type Command=Event['command']
 export type Span=[number,number]
 export type Run=Context & {id:string,mode:Mode,planned:number,start:number,since:number,spans:Span[]}
 export type Session=Omit<Run,'since'> & {end:number,notes:string,version:string,edited:boolean}
-export type State={prefs:Settings,run:Run|null,token:string,phase:Mode,round:number,track:number,last:number}
+export type State={prefs:Settings,run:Run|null,token:string,phase:Mode,round:number,track:number,last:number,breaks?:Record<string,number>}
 export type Snapshot={state:State,rows:Session[],revision:number}
 export const initial=():Snapshot=>({rows:[],revision:0,state:{run:null,token:'',phase:'Focus',round:0,last:0,track:-1,prefs:{
  focus:25,short:5,long:15,autoFocus:false,autoBreak:false,bell:true,notify:false,room:3,motion:true,lite:false,hide:false,
@@ -73,7 +85,9 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
  const state={...s.state},r=state.run
  let rows=s.rows
  if(c.type==='settings'){
+  if(r&&c.patch.rounds!==undefined&&c.patch.rounds!==(state.prefs.rounds??4))throw Error('Change the cycle length after this interval.')
   state.prefs={...state.prefs,...c.patch}
+  state.round%=state.prefs.rounds??4
  }else if(c.type==='delete'||c.type==='edit'){
   const old=rows.find(x=>x.id===c.session)
   if(!old||old.version!==c.prior)throw Error('This session changed on another device.')
@@ -107,13 +121,21 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
     state.run=null
     if(due||c.action!=='reset'){
      const work=isWork(r.mode)
+     if(!work&&total(spans)>0){
+      const breaks={...state.breaks}
+      for(const [d,ms] of pieces({spans})){
+       const key=r.track+'|'+d
+       breaks[key]=(breaks[key]||0)+ms
+      }
+      state.breaks=breaks
+     }
      if(work&&total(spans)>0){
       if(rows.some(x=>x.id===r.id||x.start<end&&x.end>r.start))throw Error('This time has already been recorded.')
       const {since,...saved}=r
       void since
       rows=[...rows,{...saved,spans,end,notes:'',edited:false,version:id}]
      }
-     if(due&&r.mode==='Focus')state.round=(state.round+1)%4
+     if(due&&r.mode==='Focus')state.round=(state.round+1)%(state.prefs.rounds??4)
      state.phase=r.mode==='Focus'&&(due||c.action==='skip')?(due&&!state.round?'Long break':'Short break'):'Focus'
      // Never invent unattended work while a device is asleep.
      if(due&&at-end<15000&&r.mode!=='Stopwatch'&&(work?state.prefs.autoBreak:state.prefs.autoFocus)){
@@ -127,7 +149,7 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
 }
 const offset=330*minute,dayMs=1440*minute
 export const dateOf=(ms:number)=>new Date(ms+offset).toISOString().slice(0,10)
-export function pieces(s:Session){
+export function pieces(s:Pick<Session,"spans">){
  const days=new Map<string,number>()
  for(const [a,b] of s.spans){
   for(let t=a;t<b;){
@@ -144,7 +166,25 @@ export function projection(rows:Session[],today=stamp()):Item[]{
   notes:s.notes,actual:n/minute,minutes:s.planned/minute,focusKind:s.kind,focusTopic:s.topicName
  })))
 }
-export function streaks(dates:string[],today:string,allowance=0){
+export function streaks(dates:string[],today:string,allowance=0,weekly=false){
+ if(weekly){
+  const weeks=new Set<string>()
+  let current=0,best=0,last=''
+  function bridge(end:string){
+   if(!last)return false
+   const gap=(Date.parse(end)-Date.parse(last))/dayMs-1
+   if(gap>2)return false
+   const keys=Array.from({length:gap},(_,i)=>monday(shift(last,i+1)))
+   if(new Set(keys).size!==keys.length||keys.some(k=>weeks.has(k)))return false
+   keys.forEach(k=>weeks.add(k))
+   return true
+  }
+  for(const d of [...new Set(dates)].filter(d=>d&&d<=today).sort()){
+   current=bridge(d)?current+1:1;last=d;best=Math.max(current,best)
+  }
+  if(last&&last<today&&!bridge(today))current=0
+  return {current,best,used:Number(weeks.has(monday(today)))}
+ }
  let current=0,best=0,prev='',used=0
  for(const d of [...new Set(dates)].filter(d=>d&&d<=today).sort()){
   const gap=prev?(Date.parse(d)-Date.parse(prev))/dayMs-1:Infinity
@@ -155,15 +195,20 @@ export function streaks(dates:string[],today:string,allowance=0){
  if(gap+used>allowance){current=0;used=0}else used+=gap
  return {current,best,used}
 }
-export function summary(items:Item[],rows:Session[],today:string,allowance=0){
+export function summary(items:Item[],rows:Session[],today:string,allowance=0,weekly=false){
  const days=new Map<string,number>()
  for(const i of items)if(i.done&&i.done<=today&&i.actual>0&&(scheduled(i)||i.kind==='Session'))days.set(i.done,(days.get(i.done)||0)+i.actual)
  const from=monday(today)
  const range=(a:string,b=today)=>Array.from(days).reduce((n,[d,m])=>n+(d>=a&&d<=b?m:0),0)
  const cycles=rows.filter(pomodoro)
- return {days,range,today:days.get(today)||0,week:range(from),prior:range(shift(from,-7),shift(from,-1)),month:range(today.slice(0,7)+'-01'),all:range(''),cycles:cycles.length,todayCycles:cycles.filter(x=>dateOf(x.end)===today).length,...streaks([...days.keys()],today,allowance)}
+ return {days,range,today:days.get(today)||0,week:range(from),prior:range(shift(from,-7),shift(from,-1)),month:range(today.slice(0,7)+'-01'),all:range(''),cycles:cycles.length,todayCycles:cycles.filter(x=>dateOf(x.end)===today).length,...streaks([...days.keys()],today,allowance,weekly)}
 }
 export const percentage=(n:number,goal:number)=>goal>0?Math.round(n/goal*1000)/10:0
+export function estimateFinish(now:number,remaining:number,p:Settings,round:number){
+ const count=Math.max(0,Math.ceil(remaining/p.focus)-1)
+ const longs=Math.floor((round+count)/(p.rounds??4))
+ return now+minute*(remaining+(count-longs)*p.short+longs*p.long)
+}
 export function rewards(rows:Session[],today:string){
  const stats=summary(projection(rows,today),rows,today)
  const xp=Math.floor(stats.all)+stats.cycles*5

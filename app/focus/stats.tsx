@@ -4,16 +4,17 @@ import {Award} from 'lucide-react'
 import {duration,fmt,goalItems,monday,scheduled,selectedGoal,shift,type Item,type UniversalPlan} from '../model'
 import {complete,dateOf,minute,percentage,projection,pieces,pomodoro,rewards,summary,total,type Session} from './core'
 import {type Focus} from './sync'
+import type {Actions} from './records'
 export type ReportProps={focus:Focus,plan:UniversalPlan,today:string}
 
 export function details({focus,plan,today}:ReportProps){
  const goal=selectedGoal(plan),items=goalItems(plan),rows=focus.data.rows.filter(s=>s.track===goal.id)
  const targets=focus.data.state.prefs.targets[goal.id]??{month:Math.ceil(goal.dailyHours*30),freeze:0}
- const stats=summary(items,rows,today,targets.freeze)
+ const stats=summary(items,rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id))
  return {goal,items,rows,stats,targets,target:goal.dailyHours*60}
 }
 export function Meter({name,value,max,unit='time'}:{name:string,value:number,max:number,unit?:string}){
- const pct=percentage(value,max),show=unit==='time'?duration:(n:number)=>String(n)
+ const pct=unit==='time'&&max>0?Math.round(value/max*10000)/100:percentage(value,max),show=unit==='time'?duration:(n:number)=>String(n)
  return <div className="fw-meter"><div><b>{name}</b><strong>{pct}%</strong></div><div className="meter"><i style={{width:Math.min(100,pct)+'%'}}/></div><small>{show(value)} of {show(max)} {unit==='time'?'':unit}</small></div>
 }
 export function Grid({values}:{values:Record<string,string|number>}){
@@ -45,9 +46,16 @@ export function Analytics(props:ReportProps){
   const topic=i.kind==='Topic'?i.title:names.get(i.relatedTopicId||i.revisionOf||'')||('focusTopic' in i?String(i.focusTopic):'')
   add(topics,topic||'No linked topic',i.actual)
  }
+ const lastMonth=shift(today.slice(0,7)+'-01',-1)
+ const priorMonth=stats.range(lastMonth.slice(0,7)+'-01',lastMonth)
+ const dayCount=Math.max(0,1+(Date.parse(b>today?today:b)-Date.parse(a))/86400000)
+ const hits=[...days.values()].filter(v=>v>=target).length
+ const breaks=Object.entries(props.focus.data.state.breaks||{}).reduce((n,[key,value])=>key.startsWith(goal.id+'|')&&inside(key.split('|')[1])?n+value/minute:n,0)
+ let timed=0
  const actual=new Map<string,number>()
  for(const s of rows){
   const credit=[...pieces(s)].reduce((v,[d,n])=>v+(inside(d)?n/minute:0),0)
+  timed+=credit
   for(const id of new Set([s.topic,s.task]))if(id&&credit)add(actual,id,credit)
   for(const [lo,hi] of s.spans)for(let t=lo;t<hi;){
    const h=Math.floor((t+330*minute)/(60*minute)),next=Math.min(hi,(h+1)*60*minute-330*minute)
@@ -77,6 +85,8 @@ export function Analytics(props:ReportProps){
  <section className="panel"><div className="fw-line"><h2>Focus analytics</h2><select aria-label="Report range" value={range} onChange={e=>set(e.target.value)}>{['Today','This week','This month','This year','Custom'].map(m=><option key={m}>{m}</option>)}</select></div>
  {range==='Custom'&&<div className="fw-pair"><label>From<input type="date" max={b} value={start} onChange={e=>from(e.target.value)}/></label><label>Through<input type="date" min={a} max={today} value={end} onChange={e=>to(e.target.value)}/></label></div>}
  <Grid values={{'Study time':duration(totalTime),Pomodoros:subset.filter(pomodoro).length,'Avg. session':subset.length?duration(subset.reduce((n,s)=>n+total(s.spans),0)/minute/subset.length):'—',Completed:subset.filter(complete).length,Interrupted:subset.filter(s=>!complete(s)).length,'Top day':days.size?fmt(rank(days)[0][0]):'—','Top hour (IST)':rank(hours)[0]?.[0]||'—'}}/>
+ <Grid values={{'Week so far / last week':duration(stats.week)+' / '+duration(stats.prior),'Month so far / last month':duration(stats.month)+' / '+duration(priorMonth),'Daily target hit rate':dayCount?percentage(hits,dayCount)+'%':'—','Timed focus':duration(timed),'Recorded breaks':breaks?duration(breaks):'—','Focus to break ratio':breaks?(timed/breaks).toFixed(2)+' : 1':'—'}}/>
+ <p>Target rate counts calendar days in the selected range. Breaks are tracked separately from study time from this update onward.</p>
  <p>Study time includes manual logs. Timer counts use the end date. Minutes follow the day and hour you studied.</p>
  {slots[0]?.[1].size>=3&&slots[0][1].size>(slots[1]?.[1].size||0)&&<p>You started sessions {slots[0][0]} on {slots[0][1].size} days, more often than in any other time period.</p>}
  {!!stats.today&&stats.today<target&&<p>{duration(target-stats.today)} left to reach today’s study goal.</p>}
@@ -92,17 +102,42 @@ export function Analytics(props:ReportProps){
  <section className="panel"><h2>Actual vs planned</h2>{!tasks.length&&<p>No tasks in this range.</p>}<div className="fw-list">{tasks.map(i=><div className="fw-line" key={i.id}><span>{i.title}</span><b>{duration(actual.get(i.id)||0)} / {duration(i.minutes)}</b></div>)}</div></section>
  </div>
 }
-export function Challenges(props:ReportProps){
+export function Challenges(props:ReportProps&Pick<Actions,'savePlan'|'saving'>){
  const {goal,targets,target}=details(props),{focus,today}=props
  const rows=focus.confirmed.rows.filter(s=>s.track===goal.id)
+ const prefs=focus.data.state.prefs,weekly=prefs.weeklyFreeze||[],enabled=weekly.includes(goal.id),challenges=prefs.challenges||[]
+ const mine=challenges.filter(c=>c.track===goal.id)
  const {level,xp,badges}=rewards(rows,today)
- const stats=summary(projection(rows,today),rows,today,targets.freeze)
+ const stats=summary(projection(rows,today),rows,today,targets.freeze,focus.data.state.prefs.weeklyFreeze?.includes(goal.id))
  return <div className="fw-stack"><section className="panel"><h2>Level {level} · {xp} XP</h2>
- <p>Verified focus sessions earn 1 XP per full minute and 5 extra per completed Pomodoro. Every 500 XP unlocks a level.</p>
+ <p>{focus.owner==='guest'?'Guest sessions earn local rewards only. Timer sessions':'Verified focus sessions'} earn 1 XP per full minute and 5 extra per completed Pomodoro. Every 500 XP unlocks a level.</p>
  <Grid values={{'Focus streak':stats.current+' days','Best streak':stats.best+' days','Longest session':duration(rows.reduce((n,s)=>Math.max(n,total(s.spans)/minute),0)),'Best day':duration(Math.max(0,...stats.days.values()))}}/>
  <Meter name="Daily challenge" value={stats.today} max={target}/><Meter name="Weekly challenge" value={stats.week} max={target*7}/><Meter name="Monthly challenge" value={stats.month} max={targets.month*60}/>
- <form className="fw-line" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void focus.send({type:'settings',patch:{targets:{...focus.data.state.prefs.targets,[goal.id]:{month:Number(form.get('month')),freeze:Number(form.get('freeze'))}}}})}}>
- <label>Monthly hours<input type="number" name="month" min={1} max={744} required defaultValue={targets.month}/></label><label>Freezes per streak<input type="number" name="freeze" min={0} max={5} required defaultValue={targets.freeze}/></label><button className="btn">Save goals</button></form>
- <p>{stats.used} of {targets.freeze} freezes used. A freeze bridges a missed day without crediting it. Consecutive-day badges require real study days.</p></section>
+ {focus.owner==='guest'&&<form className="fw-line" onSubmit={e=>{
+  e.preventDefault()
+  const dailyHours=Number(new FormData(e.currentTarget).get('daily'))/60
+  props.savePlan({...props.plan,goal:dailyHours,goals:props.plan.goals.map(g=>g.id===goal.id?{...g,dailyHours}:g)},'Guest goal saved')
+ }}><label>Daily focus minutes<input type="number" required name="daily" min={30} max={1440} defaultValue={target}/></label><button className="btn" disabled={props.saving}>Save daily goal</button></form>}
+ <form className="fw-line" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void focus.send({type:'settings',patch:{weeklyFreeze:form.has('weekly')?[...new Set([...weekly,goal.id])]:weekly.filter(x=>x!==goal.id),targets:{...focus.data.state.prefs.targets,[goal.id]:{month:Number(form.get('month')),freeze:Number(form.get('freeze'))}}}})}}>
+ <label>Monthly hours<input type="number" name="month" min={1} max={744} required defaultValue={targets.month}/></label><label>Freezes per streak<input type="number" name="freeze" min={0} max={5} required defaultValue={targets.freeze}/></label><label className="fw-check"><input name="weekly" type="checkbox" defaultChecked={enabled}/>Use one freeze per week instead</label><button className="btn">Save goals</button></form>
+ <p>{stats.used} of {enabled?1:targets.freeze} freezes used {enabled?'this week':'this streak'}. A freeze bridges a missed day without crediting it. Consecutive-day badges require real study days.</p></section>
+ <section className="panel"><h2>Daily rewards</h2>
+ <p>{stats.today>=target?'★ Daily star earned!':duration(target-stats.today)+' of timer focus left for today’s star.'} Stars use your current target. Manual and imported minutes are excluded.</p>
+ <details><summary>Star history · {[...stats.days.values()].filter(n=>n>=target).length} days</summary>{[...stats.days].filter(([,n])=>n>=target).sort(([a],[b])=>b.localeCompare(a)).map(([d,n])=><p key={d}>★ {d} · {duration(n)}</p>)}</details></section>
+ <section className="panel"><h2>Custom challenges</h2>
+ <form className="fw-stack" onSubmit={e=>{
+  e.preventDefault()
+  const data=new FormData(e.currentTarget),field=(k:string)=>String(data.get(k)).trim()
+  const challenge={id:crypto.randomUUID(),track:goal.id,name:field('name'),start:field('start'),end:field('end'),minutes:Number(field('minutes'))}
+  if(!challenge.name||challenge.end<challenge.start||challenges.length>=100)return focus.tell('Check the name, dates and 100-challenge limit.')
+  void focus.send({type:'settings',patch:{challenges:[...challenges,challenge]}});e.currentTarget.reset()
+ }}>
+ <div className="fw-pair"><label>Challenge name<input required name="name" maxLength={70}/></label><label>Target minutes<input required name="minutes" type="number" min={1} max={525600} defaultValue={120}/></label>
+ <label>From<input required name="start" type="date" defaultValue={today}/></label><label>Through<input required name="end" type="date" defaultValue={shift(today,6)}/></label></div>
+ <button className="btn">Add challenge</button></form>
+ {mine.map(c=>{
+ const value=stats.range(c.start,c.end)
+ return <div key={c.id}><Meter name={c.name} value={value} max={c.minutes}/><div className="fw-line"><small>{c.start} – {c.end} · {value>=c.minutes?'★ Completed':c.end<today?'Ended':c.start>today?'Upcoming':'Active'}</small><button onClick={()=>{if(confirm('Remove this challenge?'))void focus.send({type:'settings',patch:{challenges:challenges.filter(x=>x.id!==c.id)}})}}>Remove</button></div></div>
+ })}</section>
  <section className="panel"><h2>Achievements</h2><div className="fw-pair">{badges.map(([name,rule,earned])=><div className={'fw-award '+(earned?'earned':'')} key={name}><Award/><div><b>{name}</b><small>{rule} · {earned?'Earned':'Locked'}</small></div></div>)}</div></section></div>
 }

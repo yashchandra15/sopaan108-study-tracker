@@ -67,6 +67,7 @@ export function AuthForm({callbackError,signedIn=false,initialMode='login',statu
  </fieldset>
  </form>
  {mode==='forgot'&&<a className="btn auth-secondary" href="/reset-password/code">Enter email verification code</a>}
+ <Link className="link auth-privacy" href="/timer" prefetch={false}>Try the guest timer</Link>
  <a className="link auth-privacy" href="/privacy">Privacy notice</a>
  <div className="auth-switch">{mode==='login'?<>New to Sopaan108? <button type="button" className="btn auth-secondary" disabled={busy} onClick={()=>change('signup')}>Create account</button></>:<button type="button" className="link" disabled={busy} onClick={()=>change('login')}>Back to sign in</button>}</div>
  </>

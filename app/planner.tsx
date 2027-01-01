@@ -1,7 +1,9 @@
 "use client"
+import {LabelTools,nextOccurrence} from './focus/labels'
 import {unlock} from './focus/audio'
 import World,{type Destination} from './focus/world'
-import {useFocus,storageKey} from './focus/sync'
+import {planner} from './model'
+import {useFocus,storageKey,queuedPlan} from './focus/sync'
 import {emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
 import {Analytics,details,taskMinutes} from './focus/stats'
 import {useEffect,useState,useRef,type FormEvent} from 'react'
@@ -72,7 +74,42 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const saveLock=useRef(false),rev=useRef(version),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
  const [base,setBase]=useState(todayKey),[reviews,setReviews]=useState<string[]>([])
  const [prompt,setPrompt]=useState(false)
+ const pendingKey=queuedPlan(owner)
+ const [offline,setOffline]=useState(''),[conflict,conflicted]=useState(false)
  const focus=useFocus(owner,raw)
+ useEffect(()=>{
+  let busy=false,alive=true
+  async function flush(){
+   if(!alive||busy||saveLock.current)return
+   const stored=localStorage.getItem(pendingKey)
+   if(!stored)return
+   const queued=JSON.parse(stored)
+   if(queued.owner!==owner||!planner.safeParse(queued.data).success){
+    conflicted(true);setOffline('The local changes could not be validated. Download a copy before restoring the online plan.');return
+   }
+   if(queued.version!==rev.current){
+    conflicted(true);setOffline('A newer plan exists. Review your offline backup before discarding local changes.');return
+   }
+   setPlan(queued.data);setOffline('Changes saved on this device · waiting to sync')
+   if(!navigator.onLine)return
+   busy=true;saveLock.current=true;setSaving(true)
+   try{
+    const r=await fetch('/api/planner',{method:'PUT',headers:{'Content-Type':'application/json'},body:stored,signal:AbortSignal.timeout(15000)})
+    if(!alive)return
+    if(r.status===409){conflicted(true);setOffline('Plan conflict. Download your offline copy before resolving.');return}
+    if(!r.ok){setOffline('Changes are still on this device. Check your account and connection.');return}
+    rev.current++
+    if(localStorage.getItem(pendingKey)===stored){
+     localStorage.removeItem(pendingKey);setOffline('');window.dispatchEvent(new Event('s108-plan-synced'))
+    }
+   }catch{/* retry when connectivity returns */}
+   finally{busy=false;saveLock.current=false;if(alive)setSaving(false)}
+  }
+  const start=setTimeout(flush,0),retry=setInterval(flush,15000)
+  window.addEventListener('online',flush);window.addEventListener('s108-queued',flush)
+  return ()=>{alive=false;clearTimeout(start);clearInterval(retry);window.removeEventListener('online',flush);window.removeEventListener('s108-queued',flush)}
+ },[pendingKey,owner])
+
  const plan={...raw,items:[...raw.items,...projection(focus.data.rows,today)]}
  const report={focus,plan,today}
  const [destination,target]=useState<Destination&{key:number}>({link:emptyLink(raw.activeGoalId),tab:0,key:0})
@@ -128,19 +165,32 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   try{
    const r=await fetch('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})})
    if(!r.ok){const result=await r.json().catch(()=>null);setReauth(r.status===401||r.status===428);setError((result?.message||'Could not delete the account. Try again.')+(result?.reference?' Reference: '+result.reference:''));return}
-   try{localStorage.removeItem('preppath-theme');localStorage.removeItem(storageKey(owner));localStorage.removeItem('s108.room.'+owner);localStorage.removeItem('s108.clock')}catch{/* local preference only */}
+   try{localStorage.removeItem('preppath-theme');localStorage.removeItem(storageKey(owner));localStorage.removeItem('s108.room.'+owner);localStorage.removeItem('s108.clock');localStorage.removeItem(pendingKey);for(const part of ['media','consent','privacy'])localStorage.removeItem('s108.'+part+'.'+owner)}catch{/* local preference only */}
    window.location.replace('/login?deleted=1')
   }catch{setError('Could not confirm deletion. Check your connection and try signing in again or retry.')}finally{saveLock.current=false;setSaving(false)}
  }
  async function save(data:UniversalPlan,msg:string,after?:()=>void){
   if(saveLock.current)return
+  if(conflict){setError('Resolve the offline conflict first.');return}
   saveLock.current=true;setError('');setSaving(true)
+  data={...data,items:data.items.filter(i=>!i.id.startsWith('focus:'))}
+  const body=JSON.stringify({version:rev.current,data,owner})
+  function queue(){
+   if(modal==='delete-account'||modal==='manage'||page===9){setError('Reconnect before changing account settings, goals or journals.');return}
+   try{
+    const prior=localStorage.getItem(pendingKey)
+    if(prior&&(!offline||JSON.parse(prior).version!==rev.current))return setError('Another tab has pending changes. Reopen the planner before editing.')
+    localStorage.setItem(pendingKey,body);setPlan(data);if(modal)close()
+    setOffline('Changes saved on this device · waiting to sync');after?.()
+    setTimeout(()=>window.dispatchEvent(new Event('s108-queued')),0)
+   }catch{setError('Device storage is full. Reconnect before saving.')}
+  }
   try{
-   data={...data,items:data.items.filter(i=>!i.id.startsWith('focus:'))}
-   const r=await fetch('/api/planner',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:rev.current,data})})
+   if(!navigator.onLine||localStorage.getItem(pendingKey))return queue()
+   const r=await fetch('/api/planner',{method:'PUT',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(15000)})
    if(!r.ok){setError(r.status===409?'Changes were made in another tab. Reload before editing.':r.status===400?'Check the form values and try again.':'Could not save. Check your connection and try again.');return}
    rev.current++;setPlan(data);if(modal)close();after?.();setNotice(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>setNotice(''),2500)
-  }catch{setError("Could not save. Check your connection and try again.")}finally{saveLock.current=false;setSaving(false)}
+  }catch{queue()}finally{saveLock.current=false;setSaving(false)}
  }
  function store(i:Item,msg="Saved"){
   const found=allItems.find(x=>x.id===i.id)
@@ -148,6 +198,8 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   const offer=!automatic&&i.done&&!found?.done&&['Topic','Session'].includes(i.kind)
   const withSubject=i.group.trim()&&(!found||found.group!==i.group)&&!subjects.some(s=>s.toLowerCase()===i.group.trim().toLowerCase())?addSubject(plan,i.track,i.group):plan
   const next={...withSubject,items:found?withSubject.items.map(x=>x.id===i.id?i:x):[...withSubject.items,i]}
+  const repeat=!found?.done?nextOccurrence(i,today,newId()):null
+  if(repeat)next.items.push(repeat)
   const result=automatic?autoRevisions(next,activeGoal,i):next
   save(result,result.items.length>next.items.length?msg+' · Revision schedule added':msg,offer?()=>series(i,true):undefined)
  }
@@ -299,12 +351,15 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <button className="profile" onClick={()=>{setMenu(false);setModal('settings')}}><span className="avatar">{plan.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span><b>{plan.name}</b><small>{activeGoal.name}</small></span><Settings/></button></div></aside>
  <main><div className="inner">
  <div className="mobile"><button className="icon" aria-label="Menu" onClick={()=>setMenu(true)}><Menu/></button><Brand onHome={()=>go(0)}/><div className="mobile-tools"><button className="mobilecount" aria-label="Study streak" onClick={()=>go(2)}><Flame fill="#ff8c44"/>{count}</button><ThemeToggle/></div></div>
+ {offline&&<div className="panel fw-line" role="status">{offline}{conflict&&<><button className="link" onClick={()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(pendingKey)||''],{type:'application/json'}));a.download='offline-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ }}>Download local copy</button><button className="link" onClick={()=>{if(confirm('Discard the unsynced planner changes and reload the online version?')){localStorage.removeItem(pendingKey);location.reload()}}}>Use online plan</button></>}</div>}
  {page===9?<Habits plan={plan} today={today} saving={saving} save={save} error={error}/>:<>
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
  <div className="actions">{page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></>}</div></header>
  {page===12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- <World {...report} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
+ <World {...report} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}
  {error&&!modal&&<div className="toast error" role="alert">{error}<button onClick={()=>setError('')}><X/></button></div>}
@@ -338,6 +393,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {!isNote&&!isLog&&<div className="pair">{!isGoal&&<label>Start time<input type="time" value={edit.time} onChange={e=>patch({time:e.target.value})}/></label>}
  {!reviews.length&&<label>Deadline<input type="date" value={edit.deadline} onChange={e=>patch({deadline:e.target.value})}/></label>}</div>}
  {(edit.kind==='PYQ'||edit.kind==='Session')&&exam?.tools?.topicDetails&&<label>Related syllabus topic (optional)<select value={edit.relatedTopicId??''} onChange={e=>patch({relatedTopicId:e.target.value||undefined})}><option value="">No specific topic</option>{items.filter(i=>i.kind==='Topic'&&i.group===edit.group).map(i=><option key={i.id} value={i.id}>{i.title}</option>)}</select></label>}
+ {scheduled(edit)&&!reviews.length&&<LabelTools item={edit} patch={patch} items={items}/>}
  {edit.kind==='Task'&&<label>Estimated Pomodoros · {focus.data.state.prefs.focus} min each<input type="number" min={1} max={Math.floor(1440/focus.data.state.prefs.focus)} value={edit.pomodoros??''} onChange={e=>patch({pomodoros:Number(e.target.value)||undefined,minutes:Number(e.target.value)*focus.data.state.prefs.focus})}/></label>}
  {edit.kind==='Topic'&&exam?.tools?.topicDetails&&<TopicFields item={edit} patch={patch} exam={exam}/>}
  {edit.kind==='PYQ'&&exam?.tools?.pyqTracking&&<PYQFields item={edit} patch={patch} today={today}/>}

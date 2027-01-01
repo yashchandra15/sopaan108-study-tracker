@@ -1,5 +1,5 @@
 // Original, deterministic paper-cut landscapes. Regenerate with node scripts/focus-art.mjs.
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 const colors=[
  ['#516479','#f4bca8','#884f64','#293d4c','#0e2832'],['#824536','#fec977','#874932','#4c2c2c','#271d25'],
  ['#151f45','#6b8eb3','#394676','#283456','#111a35'],['#374576','#feb77d','#9d6574','#4a405e','#182941'],
@@ -56,3 +56,12 @@ colors.forEach(([sky,light,far,mid,near],k)=>{
  art+=rep(240,()=>dot(rand()*1200,rand()*850,rand()*1.6,'white',.16))+'</svg>'
  writeFileSync('public/focus/room'+k+'.svg',art.replace(/\d+\.\d+/g,v=>Number(v).toFixed(1)))
 })
+
+// Variants retain the existing palette, horizon and responsive framing.
+const newRooms=[
+ '<path d="M0 405H1200V850H0Z" fill="#588798"/>'+rep(22,i=>rect(i*57,445+i%7*53,77,3,'#ffdfb5',.58))+rep(14,i=>dot(i*96,180+Math.sin(i)*38,80+i%4*13,'#ffebdc',.78)),
+ '<path fill="#c9b7b2" d="M0 610L510 104 570 155 635 116 1200 630Z"/><path fill="#60627c" d="M0 610L510 104 440 280 541 261 346 610Z"/><path fill="#2b2a42" d="M0 650L260 563 650 850H0Z"/>'+dot(235,482,12,'#161429')+path('M219 497H250L262 565 245 564 233 528 222 569 207 574Z','#242336')+rect(202,495,20,33,'#e47746'),
+ rep(5,i=>{const x=838+i*55,y=346-[20,50,130,60,24][i];return rect(x,y,58,510-y,'#372e50')+path('M'+(x-12)+' '+y+'l41 -80 42 80Z','#613658')+rect(x+27,y+20,7,28,'#fbdaa3')})+rep(13,i=>'<ellipse cx="'+i*103+'" cy="'+(480+i%3*24)+'" rx="235" ry="48" fill="#e3d4e6" opacity=".28"/>'),
+ rect(0,0,1200,65,'#161931')+rect(0,700,1200,150,'#342431')+rep(4,i=>rect(48+360*i,0,23,700,'#131524'))+rect(0,390,1200,18,'#131524')+dot(210,530,198,'url(#gl)')+rect(206,520,10,188,'#222338')+path('M134 547L170 458H247L288 547Z','#e59766')+rect(868,627,76,80,'#fbcb98')+dot(944,660,26,'#fbcb98')+dot(950,660,16,'#372536')
+]
+newRooms.forEach((art,i)=>writeFileSync('public/focus/room'+(i+10)+'.svg',readFileSync('public/focus/room'+[7,3,8,2][i]+'.svg','utf8').replace('</svg>',art+'</svg>')))

@@ -110,7 +110,7 @@ test('all supported examination templates are scoped, editable and never seed fa
   assert.ok(model.visibleHabits(p).every(h=>h.track===p.activeGoalId))
   assert.deepEqual(model.planner.parse(p),p)
  }
- assert.deepEqual(model.goalTemplates.upsc,['Prelims','Mains','CSAT','Current affairs','Answer writing'])
+ assert.deepEqual(model.goalTemplates.upsc,['Prelims','Mains','GS1','GS2','GS3','GS4','CSAT','Essay','Current affairs','Optional','Answer writing'])
  assert.deepEqual(model.goalTemplates.ssc,['Quantitative aptitude','English comprehension','General intelligence and reasoning','General awareness'])
  assert.deepEqual(model.goalTemplates.custom,[])
 })

@@ -12,6 +12,39 @@ Sopaan108 is a universal, multi-goal study planner for examinations, coding prac
 - Goal-based onboarding, editable target countdown and reminders with calendar export
 - Responsive layout, original logo, dark/light/system appearance
 
+## Pomodoro World
+
+Open **Workspace → Pomodoro World**. Pick a goal in the sidebar, choose a subject, topic or task and press **Start**. On a task or subject, **Focus** starts the timer directly. The active timer retains the original goal if you change goals. Finish or reset it before starting a different task.
+
+### Upgrade an existing installation
+
+1. Back up the project. With the existing plan schema in place, apply [20270101062436_pomodoro_world.sql](supabase/migrations/20270101062436_pomodoro_world.sql) once via Supabase migrations or the SQL Editor. For a new installation, complete the Supabase setup below first. The migration adds tables and a function. It leaves existing plan and catalog rows intact.
+2. Configure the existing public Supabase URL and publishable key, plus a **server-only** `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`. The latter is also used by account deletion. A missing secret prevents cloud writes. Never prefix it with `NEXT_PUBLIC_`.
+3. Use Node 22.13+ and run `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm start`. Deploy the repository root with the Next.js preset. Serve over HTTPS for install, notifications, worker storage and supported floating windows.
+4. On a test account, open Settings in Pomodoro World, choose a one-minute focus timer and turn off automatic starts. Finish it and verify **Synced**, a single minute in Progress, no change in syllabus completion, and no further increase during the break. Restore the preferred durations.
+
+### Timer and tasks
+
+- Default intervals are 25, 5 and 15 minutes. Every fourth full focus interval schedules a long break. Use the preset menu or save custom whole-minute durations from 1 to 240 minutes. Deep Work sets 90/15. Stopwatch counts up for at most 24 active hours.
+- **Reset** discards the current interval. **Finish & save** keeps actual elapsed work. **Skip** advances and keeps elapsed work as an interruption. Pauses and breaks earn no study time. Missed deadlines are capped at the scheduled end. A wake more than 15 seconds late leaves the next phase ready for manual start.
+- On the timer page, Space toggles start and pause, R resets and F toggles fullscreen outside interactive controls. A mini timer follows navigation. Document Picture-in-Picture is offered in supporting browsers. Mobile platforms can suspend web apps and delay alarms. Reopening reconciles the timestamp.
+- Focus Tasks supports subtasks, priorities, deadlines and estimates. Estimates use the focus length when entered. Finishing a timer never marks an academic item complete. Completing a timed item adds no second estimate. Untimed legacy planner items keep the existing planned-minute shortcut. Additional manual minutes are separate.
+- In Session History, filter by end date, status and text. Export the matching timer records as CSV or JSON. Edits can update notes, reassign work within its goal or reduce the time. Trimming removes active seconds starting at the end. Use the original Progress study log for separate manual entries.
+
+### Data flow, recovery and privacy
+
+- `focus_state` holds the current interval, cycle, revision and settings, including per-goal targets, freeze allowances, room selection and saved mixes. `focus_sessions` is the sole timer history. `focus_receipts` retains event IDs so retries cannot restore deleted sessions. Owner deletion cascades to all three. There are no accumulating progress counters or separate copies of timers in the plan.
+- The focus route checks the authenticated identity, event schema, planner references, timestamps and expected state. The server reconstructs active intervals. The server-only commit function locks the account row, checks the revision and event ID, and rejects overlap. RLS scopes reads to the owner. Client roles have no direct write permission. Goals and items retain their plan IDs. Subjects use the planner's existing goal-scoped names and session snapshots retain original labels.
+- A Web Worker wakes the timer, with an interval fallback. Web Locks, storage events and version checks coordinate tabs. Realtime signals other devices when the publication exists. Visible clients also check every 30 seconds and on return. Keep system clocks accurate. Conflicting simultaneous timers are rejected and flagged for review. Timers measure reported activity, not proof of attention.
+- Once opened online, the planner can keep running through network interruptions. Timer actions are queued in account-scoped browser storage. Reconnect while signed in to the same account to sync. Keep the tab open until **Synced** before clearing site data. A cold offline launch shows a small clock and reconnect control. The service worker does not cache private HTML, journal photos or API responses. Task and planner edits require connectivity. Browser storage quotas apply. Clear site data after sign-out on a shared computer.
+- Calendar boundaries follow the existing Asia/Kolkata timezone and Monday weeks. A focus interval crossing midnight contributes only its active seconds to each day. Counts belong to the day an interval ends. Daily percentage divides actual study minutes by the selected goal's daily minutes, with the visual bar capped at 100%. Weekly target is seven daily targets. Manual logs and timer time contribute to study progress. Task and syllabus completion are independent.
+- XP, badges, challenges and records are derived from server-confirmed timer records for the selected goal. One XP per full minute plus five per completed Pomodoro. Levels advance every 500 XP. A freeze bridges a missed day per streak without adding a study day or earning consecutive-day badges. The linked study habit uses its own target. A manually overridden habit day retains the override until cleared. The score counts completed habits only.
+- The ten SVG rooms are original generated vector illustrations. Regenerate with `node scripts/focus-art.mjs`. Nine original generated audio loops are included in `public/focus`. Web Audio creates white, brown and pink noise and stereo 6 Hz and 10 Hz beat options. Use headphones for stereo beats. Audio starts through user interaction. Custom room photos up to 1 MB stay on the device. Selecting a room loads a matching mix.
+
+### Verification
+
+`tests/focus.test.mjs` covers the two-Pomodoro 50-minute example, pause/reload, missed deadlines, auto transitions, cancellation, partial and stopwatch sessions, IST midnight, offline replay and concurrency, goal changes, account boundaries, API retries, history corrections, streaks, habit consistency and rendering of all ten destinations. The route tests use isolated adapters. Before releasing on a new host, check sign-in with two accounts, browser install and offline reopen, two-device sync, fullscreen, notifications, sound and Picture-in-Picture on supported devices.
+
 ## Tech stack
 
 Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. Vercel handles the Next.js build. The app retains the planner's existing JSON data model and version checks so concurrent edits cannot silently overwrite a newer plan. Each account has its own plan and private journal images.
@@ -36,9 +69,9 @@ Next.js (App Router), React, TypeScript, Supabase Auth, PostgreSQL and Storage. 
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | The project URL from Supabase |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key from Supabase |
-| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key (or existing `SUPABASE_SERVICE_ROLE_KEY` instead) for account deletion |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key (or existing `SUPABASE_SERVICE_ROLE_KEY` instead) for focus sync and account deletion |
 
-   Apply to Production and to Preview if needed. These are public client configuration values. The security boundary is the authenticated session and Supabase RLS. Only the NEXT_PUBLIC_ variables are client-visible; the deletion key must be a server-only Secret. If the existing Supabase integration already provides SUPABASE_SERVICE_ROLE_KEY, do not duplicate it.
+   Apply to Production and to Preview if needed. The security boundary is the authenticated session and Supabase RLS. Only the NEXT_PUBLIC_ variables are client-visible; the privileged key must be a server-only Secret. If the existing Supabase integration already provides SUPABASE_SERVICE_ROLE_KEY, do not duplicate it.
 3. Under **Build and Deployment**, use Next.js, the repository root directory, `npm run build`, and the default Next.js output directory. The checked-in `vercel.json` sets the framework, build and install commands. Clear any prior Output Directory override (such as `dist`).
 4. Redeploy the latest commit. Next.js generates `.next/routes-manifest.json`. If the Supabase variables are missing, the deployment renders a setup screen until the variables are added and the project rebuilt.
 5. Test by signing up, confirming email, signing in, adding a topic or completing a habit, refreshing, and checking that the change persisted. Test journal image upload and sign out. Data is separate for each account.
@@ -71,7 +104,7 @@ npm start
 
 The Vercel app uses a new database and login system. The original private ChatGPT Sites data and photos stay in its original storage. New Supabase accounts choose preparation goals, editable subjects, dates and daily targets. Existing Supabase plans are normalized on read and saved in the same JSONB row on the next successful edit. Stable item and habit IDs are retained, each legacy track becomes a separate goal, and the old selected track remains active. Legacy shared manual or revision habits remain shared. The GATE fallback date is a legacy planning value, not an official exam schedule. This repository contains no existing private study records or credentials. Transferring old progress would be a separate authenticated export/import operation.
 
-Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. Only the authenticated account-deletion server route uses a privileged key. The key must never appear in client code, screenshots or commits.
+Photo attachments are compressed to JPEG in the browser and limited to 3 MiB per file. They are served through an authenticated route with private, no-store caching. The authenticated account-deletion and focus server routes use a privileged key. The key must never appear in client code, screenshots or commits.
 
 ## New features: configuration and acceptance tests
 

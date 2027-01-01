@@ -14,7 +14,7 @@ type Save=(data:UniversalPlan,msg:string,after?:()=>void)=>Promise<void>
 const photoUrl=(id:string)=>'/api/journal?id='+encodeURIComponent(id)
 const discard=(id:string)=>fetch(photoUrl(id),{method:'DELETE'}).catch(()=>{})
 const asDate=(d:string)=>fmt(d,{day:'numeric',month:'short',year:'numeric'})
-const score=(a:Data[],d:string)=>a.length?Math.round(100*a.reduce((n,x)=>n+x.fraction(d),0)/a.length):0
+const score=(a:Data[],d:string)=>a.length?Math.round(100*a.filter(x=>x.complete(d)).length/a.length):0
 function Glyph({h}:{h:Habit}){const Icon=icons[h.icon];return <span className="hglyph"><Icon/></span>}
 function Ring({pct,children}:{pct:number,children:React.ReactNode}){return <span className="hring" style={{background:'conic-gradient(var(--ring) '+pct+'%,var(--railbg) 0)'}}><b>{children}</b></span>}
 export function HabitStrip({plan,today,open}:{plan:UniversalPlan,today:string,open:()=>void}){
@@ -135,7 +135,7 @@ export function Habits({plan,today,save,saving,error}:{plan:UniversalPlan,today:
    <input type="number" required aria-label="Daily total" min={0} step={h.kind==='Count'?1:'any'} value={log.value??''} onChange={e=>setLog({...log,value:e.target.value===''?undefined:Number(e.target.value)})}/>
    <button type="button" className="btn" onClick={()=>setLog({...log,value:(log.value||0)+1})} aria-label="Increase"><Plus/></button>
    </div></label>}
-   {h.link!=='none'&&<div className="hsync"><Link2/>From {links[h.link]} · {h.kind==='Check'?(x.auto[date]?'Done':'Pending'):(x.auto[date]||0)+' min'}<button type="button" className="link" onClick={()=>setLog({...log,value:x.auto[date]||0})}>Use study log</button></div>}
+   {h.link!=='none'&&<div className="hsync"><Link2/>From {links[h.link]} · {h.kind==='Check'?(x.auto[date]?'Done':'Pending'):Number((x.auto[date]||0).toFixed(2))+' min'}<button type="button" className="link" onClick={()=>setLog({...log,value:x.auto[date]||0})}>Use study log</button></div>}
    <label>Journal note<textarea rows={4} maxLength={3500} placeholder="Aaj kya seekha? What will you try tomorrow?" value={log.note||''} onChange={e=>setLog({...log,note:e.target.value})}/></label>
    {src&&<img className="hphoto" src={src} alt="Journal attachment"/>}
    <div className="between"><label className="btn hfile"><ImagePlus/>{src?'Change photo':'Add photo'}<input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f){setPreview('');setPhoto(f);setProblem('')}e.target.value=''}}/></label>{src&&<button type="button" className="link" onClick={()=>{setPhoto(null);setLog({...log,photo:undefined})}}>Remove photo</button>}</div>
@@ -181,9 +181,9 @@ export function Habits({plan,today,save,saving,error}:{plan:UniversalPlan,today:
  {!visible.length?<div className="panel hempty"><CheckCheck/><h2>{data.length?'All done for this day!':'Start your first streak'}</h2><button className="link" onClick={()=>data.length?setDue(false):edit()}>{data.length?'Show all habits':'Add a habit'}</button></div>:
  matrix?<section className="hrows">{visible.map(x=><div className="hmatrix" style={style(x.h)} key={x.h.id}>
  <button className="hname" onClick={()=>open(x,date,'stats')}><Glyph h={x.h}/><span><strong>{x.h.name}</strong><small><Flame/>{x.current} {x.current===1?'day':'days'}</small></span></button>
- {days.map(d=><button key={d} disabled={d>today||locked} className={'hcell '+(x.complete(d)?'done':'')} aria-label={x.h.name+' '+asDate(d)+' '+(x.complete(d)?'done':'pending')} onClick={()=>tick(x,d)}>{d>today?'':x.complete(d)?<Check/>:x.h.kind==='Check'?<Plus/>:x.value(d)||<Plus/>}</button>)}
+ {days.map(d=><button key={d} disabled={d>today||locked} className={'hcell '+(x.complete(d)?'done':'')} aria-label={x.h.name+' '+asDate(d)+' '+(x.complete(d)?'done':'pending')} onClick={()=>tick(x,d)}>{d>today?'':x.complete(d)?<Check/>:x.h.kind==='Check'?<Plus/>:Number(x.value(d).toFixed(2))||<Plus/>}</button>)}
  </div>)}</section>:<div className="hcards">{visible.map(tile)}</div>}
- <p className="hhelp">Each habit counts equally towards the daily score. Partial targets earn partial credit. Tap a habit’s name to see your streaks and journal. Days reset at midnight IST.</p>
+ <p className="hhelp">Each habit counts equally towards the daily score. Only completed targets count toward the score. Tap a habit’s name to see your streaks and journal. Days reset at midnight IST.</p>
  <dialog className="hdialog" ref={ref} onCancel={e=>{e.preventDefault();if(!locked)close()}} onClick={e=>{if(e.target===ref.current&&!locked)close()}}>
  <form onSubmit={submit}><div className="between"><h2>{modal==='stats'?'Habit details':modal==='edit'?create?'Add habit':'Edit habit':modal==='delete'?'Remove habit?':'Daily check-in'}</h2><button type="button" className="icon" disabled={locked} onClick={close} aria-label="Close"><X/></button></div>
  {modal==='edit'&&draft&&settings(draft)}

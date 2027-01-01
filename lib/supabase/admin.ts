@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js'
 import {supabaseConfig} from './config'
 
-// Imported only by the server account route; never use a NEXT_PUBLIC key here.
+// Imported only by server routes; never use a NEXT_PUBLIC key here.
 export function adminClient(){
  const config=supabaseConfig()
  const secret=process.env.SUPABASE_SECRET_KEY?.trim()||process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()

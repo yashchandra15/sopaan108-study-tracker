@@ -32,5 +32,5 @@ export async function proxy(request:NextRequest){
   return response
 }
 export const config={
-  matcher:['/((?!_next/static|_next/image|favicon.ico|sopaan108.svg|sopaan108.webp|dm.woff2|dm-license.txt).*)']
+  matcher:['/((?!_next/static|_next/image|favicon.ico|sopaan108.svg|sopaan108.webp|dm.woff2|dm-license.txt|focus/|sw.js|manifest.webmanifest|offline.html).*)']
 }

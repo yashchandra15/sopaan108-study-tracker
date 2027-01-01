@@ -1,5 +1,5 @@
 import {authenticatedClient} from '../../../lib/supabase/server'
-import {planner,initialPlan,onboardingSchema,universalOnboardingSchema,createUniversalPlan,stamp} from '../../model'
+import {scheduled,planner,initialPlan,onboardingSchema,universalOnboardingSchema,createUniversalPlan,stamp} from '../../model'
 
 export async function PUT(req:Request){
  const {client,user}=await authenticatedClient()
@@ -11,6 +11,8 @@ export async function PUT(req:Request){
  const {data,version}=body
  const checked=planner.safeParse(data)
  if(!checked.success||typeof version!=='number'||!Number.isSafeInteger(version)||version<1||version>=2147483647)return new Response(null,{status:400})
+ const today=stamp()
+ if(checked.data.items.some(i=>i.done>today||i.done&&scheduled(i)&&i.date>today||i.id.startsWith('focus:')))return new Response(null,{status:400})
  if(!checked.data.habits)return new Response(null,{status:409})
  // Single conditional update prevents a stale browser tab from overwriting a newer plan.
  const {data:row,error}=await client.from('plans').update({data:checked.data,version:version+1})

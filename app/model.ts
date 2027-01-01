@@ -2,7 +2,7 @@ import {z} from "zod"
 import {examFor,examKinds,examDefaultDate,defaultExamSettings,firstPhase,type ExamSettings,type CatalogKind} from "./exams"
 export const categories=["GATE","DSA & Coding","Placements","Other exams"]
 export const short=["GATE","DSA","Placement","Other exam"]
-export const kinds=["Topic","Revision","Mock test","Session","Goal","Note","PYQ"] as const
+export const kinds=["Topic","Revision","Mock test","Session","Goal","Note","PYQ","Task"] as const
 export type Kind=typeof kinds[number]
 const day=z.string().regex(/^(\d{4}-\d\d-\d\d)?$/)
 export const mistakeTags=["Concept","Calculation","Time pressure","Other"] as const
@@ -21,6 +21,7 @@ export const defaultMockRows=():MockRow[]=>mockSections.flatMap(section=>mockTyp
 const mistake=z.object({topicId:z.string().max(100).optional(),subject:z.string().trim().min(1).max(85),tag:z.enum(mistakeTags),count:z.number().int().min(1).max(999)})
 export type Mistake=z.infer<typeof mistake>
 export const entry=z.object({
+ parentId:z.string().max(100).optional(),pomodoros:z.number().int().min(1).max(96).optional(),
  mistakes:z.array(mistake).max(100).optional(),
  syllabusTopicId:z.string().max(100).optional(),
  topicDetails:topicDetails.optional(),pyq:pyqStatsSchema.optional(),mockRows:z.array(mockRowSchema).max(18).refine(r=>new Set(r.map(v=>[v.section,v.type,v.marks].join('|'))).size===r.length).optional(),revisionOf:z.string().max(100).optional(),relatedTopicId:z.string().max(100).optional(),
@@ -78,8 +79,11 @@ export const shift=(s:string,n:number)=>new Date(at(s).getTime()+n*86400000).toI
 export const monday=(s:string)=>shift(s,-((at(s).getUTCDay()+6)%7))
 export const week=(s:string)=>Array.from({length:7},(_,i)=>shift(monday(s),i))
 export const fmt=(s:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>s?at(s).toLocaleDateString('en-GB',{...options,timeZone:'UTC'}):'Unscheduled'
-export const duration=(n:number)=>n<60?n+"m":Math.floor(n/60)+"h"+(n%60?" "+n%60+"m":"")
-export const scheduled=(i:Item)=>['Topic','Revision','Mock test','PYQ'].includes(i.kind)
+export function duration(n:number){
+ const seconds=Math.round(n*60),h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60
+ return [h?h+'h':'',m?m+'m':'',s?s+'s':''].filter(Boolean).join(' ')||(n>0?'<1s':'0m')
+}
+export const scheduled=(i:Item)=>['Topic','Revision','Mock test','PYQ','Task'].includes(i.kind)
 export const priority=(i:Item)=>["High","Normal","Low"].indexOf(i.priority)
 export const order=(a:Item,b:Item)=>priority(a)-priority(b)||(a.time||"99").localeCompare(b.time||"99")
 export const blank=(kind:Kind,track:number,date:string,id:string):Item=>({kind,track,date,id,title:"",group:"",time:"",deadline:"",priority:"Normal",minutes:kind==="Mock test"?90:30,notes:"",done:"",score:"",actual:0})
@@ -119,7 +123,7 @@ export function seed(today:string):Plan{
  return {name:"Student",goal:4,items}
 }
 export function streak(items:Item[],today:string){
- const dates=new Set(items.filter(i=>scheduled(i)||i.kind==='Session').map(i=>i.done).filter(Boolean))
+ const dates=new Set(items.filter(i=>i.actual>0&&(scheduled(i)||i.kind==='Session')).map(i=>i.done).filter(Boolean))
  let n=0,d=dates.has(today)?today:shift(today,-1)
  while(dates.has(d)){n++;d=shift(d,-1)}
  return n
@@ -138,15 +142,15 @@ export function linkedDays(h:Habit,items:Item[]){
  const values:Record<string,number>={}
  for(const i of items){
   if(!i.done||!(scheduled(i)||i.kind==='Session')||(h.track!==undefined&&h.track!==i.track))continue
-  if(h.link==='revision'?i.kind==='Revision':h.link==='study'?h.track===i.track: (['gate','coding','placement','exam'][i.track]===h.link)){
-   values[i.done]=(values[i.done]||0)+(h.kind==='Measure'?i.actual:1)
+  if(h.link==='revision'?i.kind==='Revision'||('focusKind' in i&&i.focusKind==='Revision'):h.link==='study'?h.track===i.track: (['gate','coding','placement','exam'][i.track]===h.link)){
+   values[i.done]=Math.round(((values[i.done]||0)+(h.kind==='Measure'?i.actual:1))*60000)/60000
   }
  }
  return values
 }
 export function habitData(h:Habit,items:Item[],today:string){
  const auto=linkedDays(h,items)
- const value=(d:string)=>h.logs[d]?.value??auto[d]??0
+ const value=(d:string)=>d>today?0:h.logs[d]?.value??auto[d]??0
  const complete=(d:string)=>value(d)>=h.target
  const fraction=(d:string)=>Math.min(value(d)/h.target,1)
  const all=Array.from(new Set([...Object.keys(auto),...Object.keys(h.logs)])).filter(d=>!!d&&d<=today).sort()
@@ -180,12 +184,12 @@ export function initialPlan(today:string,goal:PrimaryGoal,date:string,name:strin
 
 export const goalNames:Record<GoalKind,string>={gate:'GATE',upsc:'UPSC CSE',ssc:'SSC CGL',banking:'Banking examinations',cat:'CAT',jee:'JEE',neet:'NEET',placements:'Campus placements',coding:'Coding preparation',university:'University examinations',custom:'Other / custom goal',...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.name])) as Record<CatalogKind,string>}
 export const goalTemplates:Record<GoalKind,string[]>={
- gate:groups[0],upsc:['Prelims','Mains','CSAT','Current affairs','Answer writing'],ssc:['Quantitative aptitude','English comprehension','General intelligence and reasoning','General awareness'],
+ gate:groups[0],upsc:['Prelims','Mains','GS1','GS2','GS3','GS4','CSAT','Essay','Current affairs','Optional','Answer writing'],ssc:['Quantitative aptitude','English comprehension','General intelligence and reasoning','General awareness'],
  banking:['Quantitative aptitude','Reasoning ability','English language','General and banking awareness','Computer aptitude'],
  cat:['Verbal ability and reading comprehension','Data interpretation and logical reasoning','Quantitative aptitude'],
  jee:['Physics','Chemistry','Mathematics'],neet:['Physics','Chemistry','Biology'],
- placements:['DSA & Coding','Aptitude','Technical interviews','Communication skills','HR interviews'],
- coding:groups[1],university:[],custom:[],...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.subjects.map(s=>s.name)])) as Record<CatalogKind,string[]>
+ placements:['DSA & Coding','Aptitude','Projects','Technical interviews','Communication skills','HR interviews'],
+ coding:[...groups[1],'Practice problems','Contests'],university:[],custom:[],...Object.fromEntries(examKinds.map(k=>[k,examFor(k)!.subjects.map(s=>s.name)])) as Record<CatalogKind,string[]>
 }
 export const goalColor=(g:PreparationGoal)=>(g.kind==='gate'||g.kind==='gate-cse')?0:g.kind==='coding'?1:g.kind==='placements'?2:3
 export const newGoalDraft=(kind:GoalKind='gate'):GoalDraft=>{
@@ -222,6 +226,7 @@ export function importExamTopics(plan:UniversalPlan,id=plan.activeGoalId):Univer
  const g=plan.goals.find(v=>v.id===id)
  return g?{...plan,items:[...plan.items,...missingExamTopics(g,plan.items)]}:plan
 }
+const revisionTime=(i:Item)=>['Revision','Mock test'].includes('focusKind' in i?String(i.focusKind):i.kind)
 export function examProgress(plan:UniversalPlan,g=selectedGoal(plan)){
  const exam=examFor(g.kind),items=goalItems(plan,g.id),settings=settingsFor(g)
  if(!exam||!settings)return undefined
@@ -229,11 +234,11 @@ export function examProgress(plan:UniversalPlan,g=selectedGoal(plan)){
  const topics=items.filter(i=>i.kind==='Topic')
  const subjectRows=selected.map(s=>{
   const completed=s.topics.filter(t=>topics.some(i=>i.done&&(i.syllabusTopicId===exam.id+':'+t.id||(!i.syllabusTopicId&&i.group.toLowerCase()===s.name.toLowerCase()&&i.title.toLowerCase()===t.title.toLowerCase())))).length
-  const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')&&i.kind!=='Mock test'&&i.kind!=='Revision'&&i.group.toLowerCase()===s.name.toLowerCase()).reduce((sum,i)=>sum+i.actual,0)
+  const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')&&!revisionTime(i)&&i.group.toLowerCase()===s.name.toLowerCase()).reduce((sum,i)=>sum+i.actual,0)
   return {subject:s,completed,total:s.topics.length,targetHours:settings.subjectHours[s.id]??s.studyHours,actual}
  })
  const total=subjectRows.reduce((n,s)=>n+s.total,0),completed=subjectRows.reduce((n,s)=>n+s.completed,0)
- const revisionActual=items.filter(i=>i.done&&(i.kind==='Mock test'||i.kind==='Revision')).reduce((n,i)=>n+i.actual,0)
+ const revisionActual=items.filter(i=>i.done&&revisionTime(i)).reduce((n,i)=>n+i.actual,0)
  const actual=items.filter(i=>i.done&&(scheduled(i)||i.kind==='Session')).reduce((n,i)=>n+i.actual,0)
  const targetHours=subjectRows.reduce((n,s)=>n+s.targetHours,settings.revisionHours)
  return {total,completed,percent:total?Math.round(completed/total*100):0,subjectRows,revisionActual,actual,targetHours,settings}
@@ -251,6 +256,7 @@ export function recommendedHabits(g:PreparationGoal,today:string):Habit[]{
 }
 export type UniversalPlan=Plan&{goals:PreparationGoal[],activeGoalId:number,habits:Habit[]}
 export function normalizePlan(plan:Plan,today:string):UniversalPlan{
+ if(plan.items.some(i=>i.done>today||scheduled(i)&&i.date>today&&i.done))plan={...plan,items:plan.items.map(i=>i.done>today||scheduled(i)&&i.date>today&&i.done?{...i,done:'',actual:0}:i)}
  if(plan.goals&&plan.activeGoalId!==undefined)return {...plan,goals:plan.goals,activeGoalId:plan.activeGoalId,habits:plan.habits??[]}
  const old=goalOf(plan),active=goalTrack(old)
  const oldHabits=plan.habits??starterHabits(today,plan.items).filter(h=>h.link==='revision'||legacyHabitTrack(h)===active||plan.items.some(i=>i.track===legacyHabitTrack(h)))

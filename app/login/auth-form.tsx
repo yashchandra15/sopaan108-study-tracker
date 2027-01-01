@@ -79,7 +79,7 @@ export function SignOut({disabled=false}:{disabled?:boolean}){
   try{
    const {error}=await browserClient().auth.signOut({scope:'local'})
    if(error)throw error
-   window.location.replace('/login')
+   localStorage.removeItem('s108.clock');window.location.replace('/login')
   }catch{setError('Could not sign out. Please try again.');setBusy(false)}
  }
  return <div className="sign-out"><button type="button" className="btn" disabled={disabled||busy} onClick={signout}><LogOut/>{busy?'Signing out…':'Sign out'}</button>{error&&<p role="alert" className="auth-error">{error}</p>}</div>

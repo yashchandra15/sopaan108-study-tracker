@@ -28,5 +28,5 @@ export default async function Home({searchParams}:{searchParams:Promise<{code?:s
  const checked=planner.safeParse(row.data)
  if(!checked.success)return <AuthShell><h1>Couldn’t read your plan</h1><p>Your saved data has been left intact. Please contact the site administrator.</p><Link href="/">Try again</Link></AuthShell>
  const plan=normalizePlan(checked.data,today)
- return <Planner initial={plan} version={row.version} todayKey={today} hour={new Date(now.getTime()+19800000).getUTCHours()}/>
+ return <Planner owner={user.id} initial={plan} version={row.version} todayKey={today} hour={new Date(now.getTime()+19800000).getUTCHours()}/>
 }

@@ -1,0 +1,107 @@
+.fw{--card:var(--surface,#fff);font-size:.925rem;min-width:0;line-height:1.5}
+.fw *{min-width:0}
+.fw .panel,.fw-stack,.fw-report{display:flex;flex-direction:column;gap:16px}
+.fw .panel{overflow-wrap:anywhere}
+.fw .panel h2{font-size:1.12rem}
+.fw :is(small,p){display:block;color:var(--soft);font-size:.83rem}
+.fw b,.fw strong{overflow-wrap:anywhere}
+.fw label{display:grid;gap:6px;font-size:.8rem;font-weight:650}
+.fw :is(select,input:not([type=checkbox],[type=range]),textarea){display:block;width:100%;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:11px;padding:10px 11px;font-size:.875rem;font-weight:500;text-overflow:ellipsis}
+.fw input{accent-color:var(--hot)}
+.fw input[type=range]{width:100%;cursor:pointer}
+.fw button:disabled,.fw button:disabled:hover{cursor:default}
+.fw-nav,.fw-line,.fw-meter>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.fw-nav{justify-content:flex-start;gap:4px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.fw-nav button{padding:9px 11px;border-radius:11px;gap:6px;font-size:.845rem;font-weight:620;color:var(--soft)}
+.fw-nav svg{width:17px;height:17px}
+.fw-nav button:is(:hover,[aria-pressed=true]),.fw .earned{background:var(--warm,#ffebe2);color:var(--hot)}
+.fw-status{margin:14px 0}
+.fw .fw-line>:is(select,input){width:auto;flex:1 1 126px;max-width:245px}
+.fw-line>label{flex:1 1 135px}
+.fw-line>span{flex:1}
+.fw-pair,.fw-layout,.fw-picker,.fw-values,.fw-rooms{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fw-layout{grid-template-columns:minmax(0,1.82fr) minmax(295px,1fr);gap:22px}
+.fw-picker{border:none;padding:0;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fw-values{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.fw-values>div,.fw-award{background:var(--bg);border-radius:14px;padding:14px}
+.fw-values strong{display:block;font-size:1.34rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.fw .meter{margin:8px 0;height:8px;background:var(--line);border-radius:10px}
+.fw-meter i{background:var(--accent);display:block;height:100%}
+.fw .fw-check,.fw-award{display:flex;align-items:center;gap:10px;font-size:.94rem}
+.fw-check input{width:19px;height:19px}
+.fw .fw-hot,.fw-meter strong{color:var(--hot)}
+.fw-scene{position:relative;isolation:isolate;overflow:hidden;border-radius:23px;background:#23304a;color:white;min-height:535px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:75px 12px 67px}
+.fw-art,.fw-art:after{position:absolute;inset:0;background:center / cover no-repeat;z-index:-1}
+.fw-art:after{content:"";background:linear-gradient(180deg,#08102599,#17182822 50%,#071126b3),radial-gradient(ellipse,#12142970,transparent 80%)}
+.fw-scene small{color:white}
+.fw-roomname,.fw-tools,.fw-foot{display:flex;align-items:center;gap:8px;position:absolute;top:20px;left:20px;font-size:.855rem;font-weight:650}
+.fw-tools{left:auto;right:16px;top:14px;gap:4px}
+.fw-tools button,.fw-controls button,.fw-foot button{background:#10182770;border:1px solid #ffffff35;border-radius:50%;width:37px;height:37px;color:white}
+.fw-foot{top:auto;bottom:16px;right:18px;justify-content:space-between}
+.fw-foot button{border-radius:22px;width:auto;padding:0 13px;font-size:.8rem}
+.fw-phases,.fw-controls{display:flex;align-items:center;gap:10px}
+.fw-phases{border-radius:30px;background:#09142d73;padding:4px;gap:1px}
+.fw-phases button{font-size:.825rem;font-weight:620;padding:8px 15px;border-radius:25px;white-space:nowrap;opacity:1}
+.fw-phases button[aria-pressed=true]{background:#fff;color:#232631}
+.fw-clock{display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative;width:min(287px,85%);aspect-ratio:1;border-radius:100%;background:#17203f52;box-shadow:inset 0 0 70px #151c3255;text-shadow:0 2px 13px #14141b44}
+.fw-clock svg{position:absolute;inset:0;width:100%;height:100%}
+.fw-clock circle{stroke-width:3.5px;transition:stroke-dashoffset .35s}
+.fw-clock small{letter-spacing:.18em;text-transform:uppercase;font-size:.73rem;font-weight:700}
+.fw-clock strong{font-size:clamp(3.1rem,5.7vw,4.85rem);line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.055em}
+.fw-rounds{display:flex;gap:8px;margin-top:10px}
+.fw-rounds i{height:9px;width:9px;border:1px solid #fff;border-radius:50%}
+.fw-rounds .filled{background:#ffa383;border-color:#ffa383}
+.fw-invisible{visibility:hidden}
+.fw-controls button{width:44px;height:44px}
+.fw-controls .fw-start{width:147px;height:52px;border-radius:30px;font-size:1.09rem;font-weight:750;color:#2c180e;background:#ff986e;border:none;box-shadow:0 6px 30px #29161722}
+.fw-finish{font-size:.85rem;font-weight:650}
+.fw-scene button:not(:disabled):hover{filter:brightness(1.13);box-shadow:0 0 0 2px #ffffff70}
+.fw-expanded,.fw-scene:fullscreen{position:fixed;inset:0;width:100%;height:100dvh;border-radius:0;z-index:19;min-height:0;overflow:auto}
+.fw-expanded .fw-clock{width:min(59vh,80vw)}
+.fw-expanded .fw-clock strong{font-size:min(14vh,17vw)}
+.fw-float{position:fixed;right:20px;bottom:24px;background:#22263a;color:white;z-index:7;border-radius:40px;box-shadow:0 5px 20px #0003;display:flex;align-items:center;padding:5px;gap:8px}
+.fw-float button{font-weight:650;padding:10px 12px;font-variant-numeric:tabular-nums}
+.fw-float button:last-child{background:#ff986e;color:#191923;border-radius:50%;width:42px;height:42px}
+.fw-rooms{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.fw-rooms button{aspect-ratio:1.65;background-size:cover;background-position:center;overflow:hidden;border-radius:16px;align-items:end}
+.fw-rooms b{width:100%;padding:30px 15px 13px;color:white;background:linear-gradient(transparent,#101628d9)}
+.fw-rooms button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:3px}
+.fw-rooms button:hover{transform:translateY(-2px)}
+.fw-task{display:flex;align-items:center;gap:11px}
+.fw-task>button:nth-child(2){flex:1;display:grid;gap:3px;justify-content:start}
+.fw-task .icon{color:var(--hot);background:var(--warm,#fff0e9);border-radius:50%;width:34px;height:34px}
+.fw-task svg{width:16px;height:16px}
+.fw-list{max-height:510px;overflow:auto}
+.fw-record,.fw-list>div{border-top:1px solid var(--line);padding:13px 0}
+.fw-record{display:grid;gap:5px}
+.fw-record p{white-space:pre-wrap}
+.fw-log{width:100%;justify-content:space-between;overflow-wrap:anywhere}
+.fw-report{margin-bottom:22px}
+.fw-bars{display:grid;gap:16px;max-height:350px;overflow:auto}
+.fw-bars button{display:grid;grid-template-columns:1fr auto;position:relative;padding-bottom:13px}
+.fw-bars i{position:absolute;bottom:0;background:var(--mint);height:6px;border-radius:4px}
+.fw-bars button[aria-pressed=true] i{background:var(--accent)}
+.fw-scroll{overflow:auto}
+.fw-heat{min-width:670px;display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px}
+.fw-heat button{aspect-ratio:1;border-radius:3px}
+.fw-heat button:hover{outline:2px solid var(--ink)}
+@media(prefers-reduced-motion:no-preference){.fw-motion .fw-art{animation:fw-drift 35s ease-in-out infinite alternate}@keyframes fw-drift{from{transform:scale(1.015)}to{transform:scale(1.09) translateX(-1%)}}}
+@media(max-width:1120px){.fw-layout{grid-template-columns:1fr}.fw-clock strong{font-size:4.5rem}}
+@media(max-width:650px){
+ .fw-nav{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+ .fw-nav button{justify-content:flex-start;font-size:.78rem;padding:8px 5px}
+ .fw-scene{min-height:465px;gap:13px}
+ .fw-roomname{left:13px;font-size:.73rem;max-width:50%}
+ .fw-tools{right:10px}
+ .fw-phases button{padding:7px 9px;font-size:.75rem}
+ .fw-clock strong{font-size:15vw}
+ .fw-controls .fw-start{width:115px}
+ .fw-foot{left:7px;right:7px}
+ .fw-foot button{font-size:.735rem;padding:0 9px}
+ .fw-pair,.fw-picker{grid-template-columns:1fr}
+ .fw-float{bottom:10px;right:10px}
+ .fw .fw-line>:is(select,input){max-width:100%}
+ .syllabus-row{flex-wrap:wrap}
+ .syllabus-row .topic-open{flex-basis:72%}
+}
+@media(max-height:540px){.fw-expanded{justify-content:flex-start}.fw-expanded .fw-foot{position:static}.fw-expanded .fw-clock{flex-shrink:0;width:40vh}}

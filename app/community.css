@@ -65,3 +65,5 @@
 .sc-room .pw-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07142bb8,#07142b66)}
 .sc .sc-room>:is(small,p),.sc .sc-room>.fw-line>.link,.sc .sc-room>.fw-line>h2{color:white}
 .sc-room .pw-change{background:#10182799;border:1px solid #ffffff80;color:white;border-radius:22px;padding:8px 14px;font-size:.82rem}
+.sc-toolbar{border-bottom:1px solid var(--line);padding-bottom:12px}
+.sc-toolbar>div:first-child{flex:1 1 160px;min-width:0}

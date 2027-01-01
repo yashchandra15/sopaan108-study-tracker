@@ -189,3 +189,10 @@ footer{justify-content:flex-end;gap:10px;padding-top:15px;border-top:1px solid v
 .bar:last-of-type .tooltip{right:0}
 .bar:first-of-type .tooltip{left:0}
 @media(max-width:390px){.stats .unit{display:block}.stats{line-height:1.35}.card h2{letter-spacing:-.045em}}
+
+.nav-toggle{width:100%;justify-content:space-between;text-transform:inherit;letter-spacing:inherit;min-height:32px;gap:4px}
+.nav-toggle svg{width:15px;height:15px}
+.nav-toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+.nav-toggle:hover{color:var(--hot)}
+aside nav small:has(.nav-toggle){margin-block:14px 4px}
+@media(max-width:960px){.nav-toggle{min-height:44px}}

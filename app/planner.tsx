@@ -1,4 +1,5 @@
 "use client"
+import {SidebarSection} from './sidebar'
 import Community from './community'
 import {routes,sections} from './community/model'
 import {Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal} from 'lucide-react'
@@ -351,9 +352,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <aside className={menu?'open':''}>
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
  <div className="goal-switch"><label htmlFor="active-goal">Preparation goal</label><select id="active-goal" value={track} disabled={saving} onChange={e=>{const next=selectPreparationGoal(plan,Number(e.target.value));save(next,'Goal switched',()=>go(0))}}>{plan.goals.filter(g=>!g.archived).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button className="link" onClick={()=>{setMenu(false);setModal('manage')}}>Manage goals</button></div>
- <nav><small>Workspace</small>{[0,12,9,1,2,3].map(navBtn)}
- <small>Sopaan Community</small>{[13,14,15,16,17,18].map(navBtn)}
- <small>Preparation</small>{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</nav>
+ <nav><SidebarSection owner={owner} title="Workspace">{[0,12,9,1,2,3].map(navBtn)}</SidebarSection>
+ <SidebarSection owner={owner} title="Sopaan Community">{[13,14,15,16,17,18].map(navBtn)}</SidebarSection>
+ <SidebarSection owner={owner} title="Preparation">{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</SidebarSection></nav>
  <div className="asidefoot">
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>

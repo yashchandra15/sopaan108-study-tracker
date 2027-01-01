@@ -104,9 +104,8 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
  const ctx:Context|undefined=data?.entry?{data,change,go,select,circle:room,busy}:undefined
  const searchProps={query,update:(q:string)=>find({q,page})}
  return <div className="fw sc fw-stack">
- <div className="sc-hero"><div><span className="sc-brand"><Users/>Sopaan Community</span><h2>Study Together. Stay Consistent. Rise Together.</h2>
- <p>{data?.label?.replaceAll('/',' · ').toUpperCase()||goal.name} · IST</p></div>
- <div className="sc-actions">{data?.entry&&<button onClick={()=>editing(!edit)}><Settings2/>Profile & privacy</button>}<button aria-label="Refresh community" onClick={refresh}><RefreshCw/></button></div></div>
+ <CommunityHeader overview={page===13} label={data?.label?.replaceAll('/',' · ').toUpperCase()||goal.name}
+  profile={entry?()=>editing(!edit):undefined} refresh={refresh}/>
  {error&&<section role="alert" className="panel">{error}<button className="btn" onClick={refresh}>Retry</button></section>}
  {note&&<div className="toast" role="status">{note}</div>}
  {!data&&!error&&<p role="status">Loading your community…</p>}
@@ -118,5 +117,17 @@ export default function Community({owner,goal,page,go,focus,open}:Props){
  {page===13?<Overview {...ctx}/>:page===14?<Circles ctx={ctx} code={code} clear={()=>{sessionStorage.removeItem(inviteKey);invite('')}} {...searchProps}/>:page===15?<Ranking ctx={ctx} filters={filters} filter={patch=>set({...filters,...patch})}/>:page===16?<Live key={circle} ctx={ctx} focus={focus} open={open} offset={result?.offset||0}/>:page===17?<Buddies ctx={ctx} {...searchProps}/>:<Challenges {...ctx}/>}
  <p>Manual entries and imports stay in your personal Progress. Competitive totals exclude pauses, breaks, duplicate intervals and sessions without a timely server start. Rankings measure timer activity and do not prove attention. Rest when you need to.</p>
  </>}
+ </div>
+}
+
+export function CommunityHeader({overview,label,profile,refresh}:{overview:boolean,label:string,profile?:()=>void,refresh:()=>void}){
+ return <div className={overview?'sc-hero':'fw-line sc-toolbar'}>
+  <div>{overview&&<><span className="sc-brand"><Users/>Sopaan Community</span><h2>Study Together. Stay Consistent. Rise Together.</h2></>}
+   <p>{label} · IST</p>
+  </div>
+  <div className="sc-actions">
+   {profile&&<button onClick={profile}><Settings2/>Profile & privacy</button>}
+   <button aria-label="Refresh community" onClick={refresh}><RefreshCw/></button>
+  </div>
  </div>
 }

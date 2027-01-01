@@ -52,7 +52,7 @@ export function Widget({data,go}:{data?:Snapshot,go:(page:number)=>void}){
  const mine=data?.board?.mine
  return <button className="panel sc-widget" onClick={()=>go(13)}>
  <span className="sc-brand"><Users/>Sopaan Community</span>
- {mine?<><span><small>My exam rank</small><b>{mine.rank?'#'+mine.rank:'Unranked'}</b></span><span><small>This week</small><b>{time(mine.week)}</b></span><span><small>Buddies focusing</small><b>{data?.buddiesOnline}</b></span></>:<small>Study Together. Stay Consistent. Rise Together.</small>}<ChevronRight/></button>
+ {mine?<><span><small>My exam rank</small><b>{mine.rank?'#'+mine.rank:'Unranked'}</b></span><span><small>This week</small><b>{time(mine.week)}</b></span><span><small>Buddies focusing</small><b>{data?.buddiesOnline}</b></span></>:<small>Explore your exam community</small>}<ChevronRight/></button>
 }
 export function Overview({data,go,select}:Context){
  const mine=data.board.mine,groups=data.circles.filter(c=>c.role)

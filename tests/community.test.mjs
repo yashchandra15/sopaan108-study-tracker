@@ -141,3 +141,24 @@ test('circle reporting and exit decisions use ownership, active count and eligib
  assert.equal(leaveOptions(full,{...room,members:[...members,{role:'admin'}]}).action,'leave')
  assert.equal(leaveOptions(c,{...room,role:'member'}).action,'leave')
 })
+
+test('only the overview shows the hero and all community pages retain controls',()=>{
+ const {CommunityHeader}=require('../app/community/index.tsx')
+ for(const overview of [true,false]){
+  const html=render(CommunityHeader,{overview,label:'GATE · CSE',profile(){},refresh(){}})
+  assert.equal(html.includes('Study Together.'),overview)
+  assert.equal(html.includes('sc-hero'),overview)
+  assert.match(html,/Profile &amp; privacy/)
+  assert.match(html,/Refresh community/)
+  assert.match(html,/GATE · CSE/)
+ }
+})
+test('sidebar sections start expanded with a distinct labelled control for each region',()=>{
+ const {SidebarSection}=require('../app/sidebar.tsx')
+ const html=renderToStaticMarkup(React.createElement('nav',{},['Workspace','Sopaan Community','Preparation'].map(title=>React.createElement(SidebarSection,{owner,title,key:title},'Item'))))
+ const ids=[...html.matchAll(/aria-controls="([^"]+)"/g)].map(m=>m[1])
+ assert.equal(new Set(ids).size,3)
+ for(const id of ids)assert.ok(html.includes('id="'+id+'"'))
+ assert.equal(html.match(/aria-expanded="true"/g).length,3)
+ assert.ok(!html.includes(owner))
+})

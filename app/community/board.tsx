@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import {useState,type ReactNode} from 'react'
 import {ArrowDown,ArrowUp,Medal,Users,Flame,ChevronRight} from 'lucide-react'
 import {Avatar,Identity,RecordCard,time,when} from './common'
 import {metrics,periods,scopes,score,type Board,type Context,type Filters,type Row,type Snapshot} from './model'
@@ -11,14 +11,19 @@ function Movement({r}:{r:Row}){
 function scoreText(r:Row,metric:Filters['metric']){
  return metric==='time'?time(r.ms):String(r.score)+(metric==='goal'?'%':metric==='consistency'||metric==='streak'?' days':metric==='cycles'?' rounds':' completed')
 }
-export function RankTable({board,metric='time'}:{board:Board,metric?:Filters['metric']}){
+export function InviteBuddy({go}:{go:Context['go']}){
+ return <button className="btn" onClick={()=>go(17)}>Invite a buddy</button>
+}
+export function RankTable({board,metric='time',invite}:{board:Board,metric?:Filters['metric'],invite:ReactNode}){
  const [pick,show]=useState('')
  const podium=board.rows.slice(0,3),list=board.rows.slice(),mine=board.mine
  if(mine?.rank&&!list.some(r=>r.mine))list.push(mine)
  const selected=list.find(r=>r.handle===pick)
- if(!list.length)return <p className="sc-empty">No visible participants yet. Join the Rank Board and enable shared hours in Profile & privacy, or invite a study buddy.</p>
+ if(!list.length||board.count===1&&list.length===1&&list[0].mine)return <div className="sc-empty fw-line">
+ <span>{list.length?<><b>You’re the first here!</b><p>Invite a buddy to study together and compare progress.</p></>:<><b>No visible participants yet.</b><p>Join the Rank Board and enable shared hours in Profile & privacy.</p></>}</span>
+ {invite}</div>
  return <>
- <div className="sc-podium">{podium.map(r=><button key={r.handle} onClick={()=>show(r.handle)}><span><Medal/> #{r.rank}</span><Avatar person={r}/><b>{r.name}</b><small>{scoreText(r,metric)}</small></button>)}</div>
+ {board.count>=3&&podium.length===3&&<div className="sc-podium">{podium.map(r=><button key={r.handle} onClick={()=>show(r.handle)}><span><Medal/> #{r.rank}</span><Avatar person={r}/><b>{r.name}</b><small>{scoreText(r,metric)}</small></button>)}</div>}
  {selected&&<><RecordCard row={selected} compare={mine}/><button className="link" onClick={()=>show('')}>Close comparison</button></>}
  <div className="sc-scroll" tabIndex={0} role="region" aria-label="Rankings by student"><table><thead><tr>{['Rank','Student',metrics[metric],'All time','Today','Rounds','Streak','Daily goal'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{list.map(r=><tr key={r.handle} className={r.mine?'sc-self':''}>
@@ -36,7 +41,7 @@ export function Ranking({ctx,filters,filter}:{ctx:Context,filters:Filters,filter
  <label>Period<select value={period} onChange={e=>filter({period:e.target.value as Filters['period']})}>{Object.entries(periods).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
  <label>Rank by<select value={metric} onChange={e=>filter({metric:e.target.value as Filters['metric']})}>{Object.entries(metrics).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label></div>
  <p>Focus time, rounds and study days follow the selected period. Streaks and daily targets reflect today. Challenges use this week. Arrows compare the previous period using current participants. All time compares with the end of last week.</p>
- <RankTable board={data.board} metric={metric}/>
+ <RankTable board={data.board} metric={metric} invite={<InviteBuddy go={ctx.go}/>}/>
  </section>
 }
 export function Activity({board}:{board:Board}){
@@ -64,7 +69,7 @@ export function Overview({data,go,select}:Context){
  {!data.buddyBoard?.activity.length&&<p>Your buddies’ shared activity will appear here.</p>}
  {data.buddyBoard?.activity.map(r=><small key={r.handle}>@{r.handle} finished a focus session · {when(r.last_at)} IST</small>)}
  <div className="fw-line"><button className="link" onClick={()=>go(17)}>Buddies & activity</button><button className="link" onClick={()=>go(18)}>Focus Challenges</button></div></section></div>
- <section className="panel"><div className="fw-line"><h2>Exam Rank Board</h2><button className="link" onClick={()=>go(15)}>All filters</button></div><RankTable board={data.board}/></section></>
+ <section className="panel"><div className="fw-line"><h2>Exam Rank Board</h2><button className="link" onClick={()=>go(15)}>All filters</button></div><RankTable board={data.board} invite={<InviteBuddy go={go}/>}/></section></>
 }
 export function Challenges({data,change,circle,busy}:Context){
  const mine=data.board.mine

@@ -2,7 +2,7 @@
 import {useState} from 'react'
 import {Copy,Lock,Globe2} from 'lucide-react'
 import {Avatar,Identity,Photo,Report,time,when} from './common'
-import {Activity,RankTable} from './board'
+import {Activity,InviteBuddy,RankTable} from './board'
 import {Meter} from '../focus/stats'
 import type {Circle,Context,Person} from './model'
 
@@ -25,7 +25,7 @@ function Editor({ctx,circle}:{ctx:Context,circle?:Circle}){
 }
 export function Search({query,update,students=false}:{query:string,update:(q:string)=>void,students?:boolean}){
  return <form className="fw-line" onSubmit={e=>{e.preventDefault();update(String(new FormData(e.currentTarget).get('query')).trim())}}>
- <input name="query" placeholder={students?'Username or display name':'Search public circles'} aria-label={students?'Search students':'Find a circle'} maxLength={60} defaultValue={query}/>
+ <input id={students?'buddy-search':undefined} name="query" placeholder={students?'Username or display name':'Search public circles'} aria-label={students?'Search students':'Find a circle'} maxLength={60} defaultValue={query}/>
  <button className="btn">Search</button>{query&&<button type="reset" className="link" onClick={()=>update('')}>Clear</button>}</form>
 }
 function Invitation({ctx,c}:{ctx:Context,c:Circle}){
@@ -67,7 +67,7 @@ function Management({ctx,c}:{ctx:Context,c:Circle}){
  <Report change={ctx.change} handle={m.handle}/><button onClick={()=>{if(confirm('Block @'+m.handle+' and remove any friendship?'))void ctx.change({op:'block',handle:m.handle})}}>Block</button>
  </div>}</div>)}</div>
  <button className="link" onClick={()=>ctx.go(17)}>Invite study buddies</button></section></div>
- <section className="panel"><h2>Circle Rank Board</h2><RankTable board={ctx.data.board}/></section><Activity board={ctx.data.board}/></>
+ <section className="panel"><h2>Circle Rank Board</h2><RankTable board={ctx.data.board} invite={<InviteBuddy go={ctx.go}/>}/></section><Activity board={ctx.data.board}/></>
 }
 export function Circles({ctx,code,clear,query,update}:{ctx:Context,code:string,clear:()=>void,query:string,update:(v:string)=>void}){
  const {data,circle,change}=ctx
@@ -110,5 +110,5 @@ export function Buddies({ctx,query,update}:{ctx:Context,query:string,update:(q:s
  <h2>My buddies & requests</h2><div className="sc-grid">{data.friends.map(card)}</div>
  {!data.friends.length&&<p>Search by username or display name, or meet someone in a circle.</p>}
  {data.blocked.map(h=><button className="link" key={h} onClick={()=>change({op:'unblock',handle:h})}>Unblock @{h}</button>)}</section>
- <section className="panel"><h2>Buddies Rank Board</h2><RankTable board={data.board}/></section><Activity board={data.board}/></>
+ <section className="panel"><h2>Buddies Rank Board</h2><RankTable board={data.board} invite={<button className="btn" onClick={()=>document.getElementById('buddy-search')?.focus()}>Invite a buddy</button>}/></section><Activity board={data.board}/></>
 }

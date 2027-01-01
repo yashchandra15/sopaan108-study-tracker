@@ -108,3 +108,18 @@ test('all six community destinations render without leaking private account or p
   assert.ok(!html.includes('secret-note'))
  }
 })
+
+test('small boards skip the podium and distinguish a solo viewer from a single peer',()=>{
+ const self={...mine,rank:1},other={...self,mine:false,handle:'buddy'},third={...other,handle:'peer'}
+ const view=(rows,me=self)=>render(RankTable,{board:{...board,rows,count:rows.length,mine:me},invite:'Invite a buddy'})
+ const solo=view([self])
+ assert.match(solo,/Invite a buddy/)
+ assert.doesNotMatch(solo,/sc-podium|<table/)
+ const peer=view([other],{...self,rank:null})
+ assert.match(peer,/@buddy/)
+ assert.doesNotMatch(peer,/sc-podium|first here/)
+ assert.doesNotMatch(view([self,other]),/sc-podium/)
+ assert.match(view([self,other]),/<table/)
+ assert.match(view([self,other,third]),/sc-podium/)
+ assert.match(view([],null),/Invite a buddy/)
+})

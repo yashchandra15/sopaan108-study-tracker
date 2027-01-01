@@ -1,0 +1,32 @@
+.companion,.companion .pile{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.companion .panel{padding:18px;margin:0}
+.companion .pairing,.subject-grid{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.flexline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.companion :is(h2,h3,b,p,span,button,small),.flexline>*{overflow-wrap:anywhere;min-width:0}
+.companion :is(p,h3){margin:9px 0;line-height:1.5}
+.companion :is(p,small){font-size:.9rem;color:var(--soft)}
+.companion :is(input,select,textarea){max-width:100%;min-width:0}
+.companion .btn{white-space:normal;height:auto;min-height:42px}
+.companion .focusbar{padding:8px}
+.today-card .meter{height:9px;margin:16px 0}
+.today-card .meter i{transition:width .4s ease}
+.today-card small{display:block;margin-top:12px}
+.companion .next{background-image:linear-gradient(115deg,#ff782613,transparent);border-color:#fa792758}
+.companion .next h3{font-size:1.22rem}
+.companion .next .flexline{justify-content:flex-start}
+.subject-grid{margin-top:16px;gap:10px 26px}
+.subject-grid button.flexline,.due-item{width:100%;padding:9px 0;text-align:left}
+.subject-grid progress,.companion progress{width:100%;accent-color:var(--accent);height:9px;display:block}
+.due-item{border-bottom:1px solid var(--line);font-size:.9rem}
+.due-item .late{color:#bc2823}.due-item .now{color:#ad4800}
+[data-theme=dark] .due-item .late{color:#ffa4a1}[data-theme=dark] .due-item .now{color:#ffb67b}
+.companion .agenda .extra{flex-wrap:wrap}
+.companion .agenda .datebar{padding:10px 0}
+.companion .agenda .row{gap:8px}
+.companion .agenda .extra small{white-space:normal}
+.companion .placeholder{padding:28px;border-radius:14px;background:linear-gradient(90deg,#8881,#8882,#8881);animation:s108-load 1s alternate infinite}
+@keyframes s108-load{to{opacity:.55}}
+:focus-visible{outline:3px solid #e67424;outline-offset:3px}
+@media(max-width:1150px){.companion .pairing.work{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.companion .pairing,.subject-grid{grid-template-columns:minmax(0,1fr)}.companion .panel{padding:14px}.companion{gap:12px}.companion .agenda .row{flex-wrap:wrap}.companion .agenda .rowtext{min-width:48%}.companion .agenda .duration{font-size:.8rem}.companion .focusbar button{padding:6px}.companion .datebar button{min-width:0}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

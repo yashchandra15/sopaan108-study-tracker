@@ -170,3 +170,30 @@ Migration `20261230090257_shared_exam_catalog_gate_cse.sql` creates read-only sh
 ### Changing examination type in Manage goals
 
 Edit a goal and use the **Exam type** dropdown (or select **Change current exam**). Choosing a different exam prepares a separate goal with its own template. **Save & open exam** creates and selects it, leaving the previous exam's records intact. If a goal of that exam type already exists, open or restore it to continue its saved progress instead. Editing the display name changes only the label; it never swaps catalogs.
+
+## Sopaan Community
+
+Study Together. Stay Consistent. Rise Together.
+
+The planner sidebar opens Community Overview, Study Circles, Rank Board, Focus Together, Study Buddies and Focus Challenges. Direct links use the dashboard fragments `#community`, `#circles`, `#rank-board`, `#focus-together`, `#buddies` and `#challenges`. The community is for signed-in accounts. Guest timers and imports remain separate.
+
+### Setup and privacy
+
+Apply the two community migrations in order after Pomodoro World. The app uses its existing Supabase settings and server secret. Community RPC calls are restricted to the server role. The Next.js handler authenticates the account, checks the selected goal and validates each command. The only subscriber grants are for the user’s own enrollment and a version signal shared with that cohort. The scoped enrollment function reads exam metadata and locks the plan without granting direct plan access to the API role. These changes require no new third-party services.
+
+- Users create a profile and enroll separately for each exam. Sharing and ranking start switched off. The goal supplies the exam type and target year. For a generic goal, confirm the specific exam or branch. Matching uses normalized spelling. One goal per account can represent a given cohort. GATE CSE and the legacy GATE goal with the CSE paper share a pool.
+- The public username is permanent. Use a pseudonym if preferred. Private profiles remain identifiable by username in joined circles. Shared hours plus ranking permission are required to appear on other students’ boards. Discoverability controls exam-wide visibility. Friends-only sharing further restricts the audience. Blocks hide activity in both directions. Task titles and subjects are separately opt-in. Account emails, journal content and session notes are excluded from community responses.
+- Public circles are discoverable within the exam cohort. Private membership requires a 30-day code or a seven-day buddy invitation. Rotate a code to invalidate existing links. Invitation codes travel in the URL fragment. Joining always requires an explicit action. Circles have up to 100 members. Administrators can transfer control, appoint moderators and change targets. Moderators can manage members, publish announcements and create challenges. Reports are stored for site operators to review in the restricted sc_reports table.
+- Shared study totals are recomputed from eligible timer history of currently visible participants, including eligible days before joining. Participants may see different totals depending on privacy choices. A goal’s target determines the daily completion percentage. Changes to that target also affect achievement calculations. Achievements and streaks derive from the credit ledger so edits and deletions cannot leave stale awards.
+
+### Competitive time and live rooms
+
+The original focus transaction owns timer writes and prevents duplicate IDs and overlapping intervals. A start receipt and a day-by-day credit ledger add competition checks. Existing validated history is retained. New starts must reach the server within 60 seconds of their reported start. An uninterrupted span over eight hours, an invalid duration or a day exceeding 16 active hours is excluded from competitive totals. Breaks, pauses, manual entries and imports never contribute. Personal records continue independently. A timer measures elapsed activity and cannot verify attention.
+
+Rank uses exact active milliseconds with shared ranks for ties. Other measures include rounds, active days, current streak, daily target percentage and completed weekly challenges. Period comparisons use the prior calendar period in IST, with all-time movement measured against last Sunday. Today's goal, current streak and weekly challenge metrics have their own fixed windows. Weeks start Monday. The top 100 and the viewer’s own result are returned separately.
+
+A synchronized round opens a 30-second window to opt in. Each participating tab starts a separate 25-minute Pomodoro using the existing engine. The room does not award time by attendance. Remaining on the room screen while waiting is required. Suspended devices may miss a synchronized start. Room status uses optional presence with a 65-second expiry, Supabase Realtime refresh signals and foreground polling as fallback.
+
+### Verification
+
+Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. The database integration checks in `tests/community.sql` run inside a rolled-back transaction. They exercise membership authorization, tied ranks, different years, opt-out, blocking, retries, overlaps, offline receipts, history edits and deletion under the API role. Use an isolated Supabase project with the same migrations for development.

@@ -1,4 +1,7 @@
 "use client"
+import Community from './community'
+import {routes,sections} from './community/model'
+import {Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal} from 'lucide-react'
 import {LabelTools,nextOccurrence} from './focus/labels'
 import {unlock} from './focus/audio'
 import World,{type Destination} from './focus/world'
@@ -21,8 +24,8 @@ import Brand from './brand'
 import {ManageGoals} from './manage-goals'
 import {SignOut} from './login/auth-form'
 import {examProgress,mockSummary,pyqStatsSchema,kinds,blank,stamp,fmt,shift,week,duration,scheduled,order,priority,at,targetDateSchema,selectedGoal,goalItems,goalColor,subjectStats,selectPreparationGoal,addSubject,updatePreparationGoal,type UniversalPlan,type PreparationGoal,type Kind,type Item} from './model'
-const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World"]
-const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer]
+const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics","Topic preparation","PYQs","Mock tests","Revision queue","Habit tracker","Exam details","High-priority topics","Pomodoro World",...sections]
+const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
 const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
@@ -138,10 +141,16 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  useEffect(()=>{const id=setInterval(()=>{const d=stamp();if(d!==today){if(active)setDay(d);setToday(d)}},30000);return ()=>clearInterval(id)},[today,active])
  useEffect(()=>{if(modal){if(!dialog.current?.open)dialog.current?.showModal();dialog.current?.scrollTo(0,0)}else dialog.current?.close()},[modal,edit?.id])
  useEffect(()=>{
-  const route=()=>{if(location.hash==='#habits')setPage(9);else setPage(p=>p===9?0:p)}
+  const route=()=>{
+   const community=routes.indexOf(location.hash.slice(1))
+   if(community>=0)setPage(13+community)
+   else if(location.hash==='#habits')setPage(9)
+   else if(sessionStorage.getItem('s108.circle-invitation'))setPage(14)
+   else setPage(p=>p===9||p>=13?0:p)
+  }
   route();window.addEventListener('hashchange',route);return ()=>window.removeEventListener('hashchange',route)
  },[])
- function go(p:number,subject='All subjects'){if(p===9||page===9)history.replaceState(null,'',p===9?'#habits':location.pathname+location.search);setPage(p);setMenu(false);setQuery('');setGroup(subject);setFilter('All');window.scrollTo(0,0)}
+ function go(p:number,subject='All subjects'){if(p===9||page===9||p>=13||page>=13)history.replaceState(null,'',p===9?'#habits':p>=13?'#'+routes[p-13]:location.pathname+location.search);setPage(p);setMenu(false);setQuery('');setGroup(subject);setFilter('All');window.scrollTo(0,0)}
  function close(){setPrompt(false);setReviews([]);setModal('');setEdit(null);setError('');setRemove(false)}
  function show(i:Item){setError('');setReviews([]);setPrompt(false);setRemove(false);setEdit(i);setModal('item')}
  function add(kind:Kind=defaultKind,date=day,t=track){
@@ -343,6 +352,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
  <div className="goal-switch"><label htmlFor="active-goal">Preparation goal</label><select id="active-goal" value={track} disabled={saving} onChange={e=>{const next=selectPreparationGoal(plan,Number(e.target.value));save(next,'Goal switched',()=>go(0))}}>{plan.goals.filter(g=>!g.archived).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button className="link" onClick={()=>{setMenu(false);setModal('manage')}}>Manage goals</button></div>
  <nav><small>Workspace</small>{[0,12,9,1,2,3].map(navBtn)}
+ <small>Sopaan Community</small>{[13,14,15,16,17,18].map(navBtn)}
  <small>Preparation</small>{navBtn(4)}{exam&&<>{navBtn(10)}{navBtn(6)}{exam.tools?.priorityTopics&&navBtn(11)}</>}{activeGoal.kind==='gate'?<>{navBtn(5)}{navBtn(6)}</>:subjects.map(s=><button key={s} className={'navbtn subject-nav '+(page===4&&group===s?'active':'')} onClick={()=>go(4,s)}><BookOpen/>{s}</button>)}{navBtn(7)}{navBtn(8)}{!subjects.length&&<button className="navbtn" onClick={()=>{setMenu(false);setModal('subject')}}><Plus/>Add your first subject</button>}</nav>
  <div className="asidefoot">
  <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
@@ -357,9 +367,10 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {page===9?<Habits plan={plan} today={today} saving={saving} save={save} error={error}/>:<>
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
- <div className="actions">{page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></>}</div></header>
- {page===12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- <World {...report} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
+ <div className="actions">{page>=13?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>add()}><Plus/>{addTitle}</button></>}</div></header>
+ {page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
+ <Community key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>
+ <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}
  {error&&!modal&&<div className="toast error" role="alert">{error}<button onClick={()=>setError('')}><X/></button></div>}

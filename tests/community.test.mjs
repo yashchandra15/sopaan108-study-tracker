@@ -1,0 +1,95 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {readFileSync} from 'node:fs'
+const require=createRequire(import.meta.url)
+const ts=require('typescript')
+require.extensions['.tsx']=require.extensions['.ts']=(module,file)=>{
+ module._compile(ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,file)
+}
+const React=require('react')
+const {renderToStaticMarkup}=require('react-dom/server')
+const render=(C,props)=>renderToStaticMarkup(React.createElement(C,props))
+const {requestSchema}=require('../app/community/validate.ts')
+const {defaults,sections,badges}=require('../app/community/model.ts')
+const {initial,apply,eventSchema,emptyLink,minute}=require('../app/focus/core.ts')
+const {createUniversalPlan}=require('../app/model.ts')
+const {Challenges,Overview,Ranking,RankTable,Widget}=require('../app/community/board.tsx')
+const {Circles,Buddies}=require('../app/community/circles.tsx')
+const {ProfileEditor}=require('../app/community/common.tsx')
+const Live=require('../app/community/live.tsx').default
+const owner=crypto.randomUUID(),circle=crypto.randomUUID()
+const profile={op:'profile',handle:'study_today',name:'Student',bio:'',photo:'',variant:'cse',ranked:false,discoverable:false,friendsOnly:false,online:false,hours:false,subject:false,alerts:false}
+const read={...defaults,op:'read'}
+const body=payload=>({owner,goal:4,payload})
+test('community API validates invite codes, private fields, role commands and image sources',()=>{
+ const valid=p=>requestSchema.safeParse(body(p)).success
+ assert.ok(valid(profile))
+ assert.ok(valid({op:'join',code:'1234abcdef567890'}))
+ assert.ok(!valid({op:'join',code:'invalid'}))
+ assert.ok(!valid({...profile,name:'test@example.com'}))
+ assert.ok(!valid({...profile,photo:'https://example.org/photo.png'}))
+ assert.ok(!valid({op:'promote',circle}))
+ assert.ok(!valid({...read,metric:'manual'}))
+ assert.deepEqual(requestSchema.parse(body({...read,score:999,actor:'other'})).payload,read)
+})
+test('community route refuses unsigned, cross-site and wrong-owner requests, never accepts caller authority',async()=>{
+ let user=null
+ const calls=[]
+ const admin={rpc(fn,args){calls.push({fn,args});return {data:{ok:true}}}}
+ for(const [file,exports] of [['server',{authenticatedClient:async()=>({user})}],['admin',{adminClient:()=>admin}]]){
+  require.cache[require.resolve('../lib/supabase/'+file+'.ts')]={exports,loaded:true}
+ }
+ const {POST}=require('../app/api/community/route.ts')
+ const post=(data,site='same-origin')=>POST(new Request('http://localhost/api/community',{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':site},body:JSON.stringify(data)}))
+ assert.equal((await post(body(read))).status,401)
+ user={id:owner}
+ assert.equal((await post(body(read),'cross-site')).status,403)
+ assert.equal((await post({...body(read),owner:crypto.randomUUID()})).status,403)
+ assert.equal((await post(body({op:'award',ms:1000}))).status,400)
+ assert.equal(calls.length,0)
+ const r=await post(body({...read,me:'other'}))
+ assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/no-store/)
+ assert.deepEqual(calls[0],{fn:'sc_read',args:{me:owner,track:4,p:read}})
+ assert.equal((await post(body(profile))).status,200)
+ assert.equal(calls[1].fn,'sc_change')
+})
+const plan=createUniversalPlan('2027-01-01',[{name:'GATE',kind:'gate',targetDate:'2027-02-06',dailyHours:2,subjects:[]}],'Test')
+test('each room timer starts on consent, honors pauses and preserves personal presets',()=>{
+ const s=initial()
+ s.state.prefs.focus=50
+ const start=Date.parse('2027-01-01T10:00:00+05:30')
+ const step=(state,m,command)=>apply(state,eventSchema.parse({at:start+m*minute,id:crypto.randomUUID(),command,expected:state.state.token}),plan)
+ const begin={type:'start',mode:'Focus',link:emptyLink(4),roomMinutes:25}
+ const a=step(s,0,begin),b=step(s,0,begin)
+ assert.notEqual(a.state.run.id,b.state.run.id)
+ assert.equal(a.state.run.planned,25*minute)
+ assert.equal(a.state.prefs.focus,50)
+ const paused=step(b,5,{type:'control',action:'pause'})
+ const done=step(a,25,{type:'control',action:'expire'})
+ const partial=step(paused,25,{type:'control',action:'finish'})
+ assert.equal(done.rows[0].spans[0][1]-start,25*minute)
+ assert.equal(partial.rows[0].spans[0][1]-start,5*minute)
+ assert.throws(()=>step(s,0,{...begin,roomMinutes:999}))
+})
+const mine={handle:'learner',name:'Learner',photo:'',mine:true,rank:103,move:2,ms:60000,score:60000,today:60000,total:60000,rounds:0,pomodoros:0,week:60000,month:60000,days:1,streak:1,best:1,goal:1,weekRounds:0,weekDays:1,goals:0,record:60000,challenges:0}
+const board={rows:[],mine,count:103,weekly:60000,monthly:60000,winners:[],activity:[]}
+test('personal result is retained outside top 100 and empty rankings invent no data',()=>{
+ const view=render(RankTable,{board})
+ assert.match(view,/#103/);assert.match(view,/Up 2/)
+ assert.match(render(RankTable,{board:{...board,mine:null,count:0}}),/No visible participants/)
+ assert.deepEqual(badges(mine),[])
+ assert.ok(badges({...mine,week:36000000}).includes('10 focused hours'))
+})
+test('all six community destinations render without leaking private account or planner fields',()=>{
+ const c={name:'Test circle',photo:'',id:circle,role:'admin',members:1,hours:10,private:true}
+ const data={entry:{goal:4,ranked:true,pool:circle,variant:'cse'},profile:{...profile,display_name:'Student'},board,circles:[c],friends:[],blocked:[],students:[],hidden:[],updates:[],room:{members:[],role:'admin',challenges:[],posts:[]},now:Date.now(),buddiesOnline:0}
+ const ctx={data,circle:c,change:()=>{},go:()=>{},select:()=>{}}
+ assert.equal(sections.length,6)
+ for(const [C,p,expected] of [[Overview,ctx,'Exam Rank Board'],[Ranking,{ctx,filters:defaults},'Compare with'],[Challenges,ctx,'Weekly focus challenges'],[Circles,{ctx,code:'',query:''},'Join by code'],[Buddies,{ctx,query:''},'Find study buddies'],[Live,{ctx,focus:{data:initial()},offset:0},'Synchronized'],[Widget,{data},'Buddies focusing'],[ProfileEditor,{data:{profile:null,entry:null},goal:plan.goals[0]},'Join Sopaan Community']]){
+  const html=render(C,p)
+  assert.ok(html.includes(expected),expected)
+  assert.ok(!html.includes(owner))
+  assert.ok(!html.includes('secret-note'))
+ }
+})

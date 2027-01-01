@@ -16,7 +16,7 @@ const tabs=['Focus Timer','Deep Work','Stopwatch','Focus Tasks','Focus Rooms','S
 const icons=[Timer,Brain,Watch,ListChecks,Mountain,SlidersHorizontal,Trophy,ChartColumn,Past,Settings2]
 const preset=[['Quick Focus',15,5],['Classic Pomodoro',25,5],['Extended Focus',50,10],['Deep Work',90,15]] as const
 export type Destination={link:Link,tab:number}
-type Props=ReportProps&Actions&{visible:boolean,destination:Destination}
+type Props=ReportProps&Actions&{visible:boolean,destination:Destination,together?:()=>void}
 const roomSound=[3,9,1,3,7,2,5,4,11,0,4,3,11,1]
 const src=(k:number)=>'url(/focus/room'+k+'.svg)'
 function digits(ms:number,hours=false){
@@ -208,7 +208,7 @@ export default function World(props:Props){
  {run&&(!visible||!timer)&&<Float pipRef={pipRef} focus={focus} open={()=>{choose(run.mode==='Stopwatch'?2:0);if(!visible)props.open(link)}}/>}
  {visible&&<div lang={prefs.language||'en'} className={'fw pw-world '+(quiet&&timer?'pw-zen':'')} style={appearance(prefs)}>
  <div className="fw-nav">{tabs.map((name,k)=>{const Icon=icons[k];return <button key={name} aria-pressed={section===k} onClick={()=>tab(k)}><Icon/>{t(name)}</button>})}</div>
- <div className="fw-line fw-status"><small>{goal.name} · {duration(target)} daily · {stats.todayCycles} Pomodoros</small><small role="status">{focus.status}</small></div>
+ <div className="fw-line fw-status"><small>{goal.name} · {duration(target)} daily · {stats.todayCycles} Pomodoros</small>{props.together&&<button className="link" onClick={props.together}>Focus Together</button>}<small role="status">{focus.status}</small></div>
  {!focus.ready?<p>{focus.status}</p>:timer?<div className="fw-layout">
  <div className="fw-stack">
  <div ref={panel} className={'fw-scene '+(prefs.motion&&!prefs.lite?'fw-motion':'')}>

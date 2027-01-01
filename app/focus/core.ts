@@ -35,7 +35,7 @@ export const emptyLink=(track:number):Link=>({track,group:'',topic:'',task:''})
 const id=z.string().uuid()
 const command=z.discriminatedUnion('type',[
  z.object({type:z.literal('settings'),patch:preferences.partial()}),
- z.object({type:z.literal('start'),mode:z.enum(modes),link}),
+ z.object({type:z.literal('start'),mode:z.enum(modes),link,roomMinutes:z.literal(25).optional()}),
  z.object({type:z.literal('control'),action:z.enum(['pause','resume','reset','finish','skip','expire'])}),
  z.object({type:z.literal('edit'),session:id,prior:id,notes:z.string().max(2000),actual:z.number().int().positive(),link:link.optional()}),
  z.object({type:z.literal('delete'),session:id,prior:id})
@@ -104,7 +104,7 @@ export function apply(s:Snapshot,e:Event,plan:UniversalPlan):Snapshot{
    if(r)throw Error('Finish the current timer first.')
    if(state.track!==c.link.track)state.round=0
    state.track=c.link.track;state.phase=c.mode
-   state.run=launch(context(plan,c.link),c.mode,state.prefs,id,at)
+   state.run=launch(context(plan,c.link),c.mode,c.roomMinutes&&c.mode==='Focus'?{...state.prefs,focus:c.roomMinutes}:state.prefs,id,at)
   }else{
    if(!r)throw Error('No active timer.')
    const due=!!r.since&&at>=deadline(r)

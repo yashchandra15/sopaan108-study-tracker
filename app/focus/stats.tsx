@@ -54,6 +54,7 @@ export function Analytics(props:ReportProps){
  const dayCount=Math.max(0,1+(Date.parse(b>today?today:b)-Date.parse(a))/86400000)
  const hits=[...days.values()].filter(v=>v>=target).length
  const breaks=Object.entries(props.focus.data.state.breaks||{}).reduce((n,[key,value])=>key.startsWith(goal.id+'|')&&inside(key.split('|')[1])?n+value/minute:n,0)
+ const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:props.plan.studyZone||'Asia/Kolkata'})
  let timed=0
  const actual=new Map<string,number>()
  for(const s of rows){
@@ -61,7 +62,7 @@ export function Analytics(props:ReportProps){
   timed+=credit
   for(const id of new Set([s.topic,s.task]))if(id&&credit)add(actual,id,credit)
   for(const [lo,hi] of s.spans)for(let t=lo;t<hi;){
-   const h=Math.floor((t+330*minute)/(60*minute)),next=Math.min(hi,(h+1)*60*minute-330*minute)
+   const [h,m]=clock.format(t).split(':').map(Number),next=Math.min(hi,t+(60-m)*minute-t%minute)
    if(inside(dateOf(t,props.plan.studyZone)))add(hours,String(h%24).padStart(2,'0')+':00', (next-t)/minute)
    t=next
   }
@@ -71,7 +72,7 @@ export function Analytics(props:ReportProps){
  const totalTime=a&&b?stats.range(a,b):0,leading=rank(subjects)[0],last=rank(subjects).at(-1)
  const periods=new Map<string,Set<string>>()
  for(const s of subset){
-  const h=new Date(s.start+330*minute).getUTCHours()
+  const h=Number(clock.format(s.start).slice(0,2))
   const label=h<5?'overnight':h<12?'in the morning':h<17?'in the afternoon':'in the evening'
   if(!periods.has(label))periods.set(label,new Set())
   periods.get(label)!.add(dateOf(s.start,props.plan.studyZone))

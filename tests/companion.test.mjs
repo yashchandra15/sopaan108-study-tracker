@@ -89,3 +89,17 @@ test('quiet hours across midnight and opt-in reminders',()=>{
  assert.deepEqual(remindersAt(p,[],g,today,'18:00',90,15),[])
  assert.equal(remindersAt({...p,streakReminder:true},[],g,today,'18:00',90,15).length,1)
 })
+test('a replayed 50-minute session updates every personal total once and leaves the task open',()=>{
+ const p=create('custom'),start=Date.parse(today+'T08:00Z')
+ const task={...model.blank('Task',4,today,'task'),title:'Review notes',group:'Logic'}
+ const s={track:4,id:'one',group:task.group,task:task.id,title:task.title,mode:'Focus',start,
+  end:start+3300000,planned:3000000,spans:[[start,start+1200000],[start+1500000,start+3300000]]}
+ const rows=[s,s]
+ p.items=[task,...core.projection(rows,today)]
+ const stats=core.summary(p.items,rows,today)
+ assert.deepEqual([stats.today,stats.week,stats.month,stats.current,stats.cycles],[50,50,50,1,1])
+ assert.equal(model.linkedDays({track:4,link:'study',kind:'Measure'},p.items)[today],50)
+ assert.equal(reporting.activity(p,rows,today).get(today).subjects.get('Logic'),50)
+ const report=reporting.weekly(p,rows,today)
+ assert.deepEqual([report.n,report.tasks,report.cycles,task.done],[50,0,1,''])
+})

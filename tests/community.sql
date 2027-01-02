@@ -62,6 +62,8 @@ begin
  perform public.sc_change(v,4,jsonb_build_object('circle',g,'op','post','body','hello'));
  perform public.sc_change(u,4,jsonb_build_object('circle',g,'op','schedule'));
  a:=public.sc_read(v,4,q||jsonb_build_object('circle',g,'scope','circle'));
+ if public.sc_read(u,4,q||'{"compact":true}'::jsonb)->>'circleUpdates' is distinct from '1' then raise exception 'missing circle update';end if;
+ if public.sc_read(w,4,q||'{"compact":true}'::jsonb)->>'circleUpdates'='1' then raise exception 'unrelated circle activity';end if;
  if a#>>'{room,posts,0,body}' is distinct from 'hello' or a#>>'{board,count}' is distinct from '2' then raise exception 'circle members';end if;
  perform public.sc_change(u,4,jsonb_build_object('op','request','handle',p2));
  denied:=false;

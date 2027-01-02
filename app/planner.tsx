@@ -9,11 +9,11 @@ import {Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal} from 'lucide-react'
 import {LabelTools,nextOccurrence} from './focus/labels'
 import {unlock} from './focus/audio'
 import World,{type Destination} from './focus/world'
-import {planner} from './model'
+import {planner,normalizePlan} from './model'
 import {useFocus,storageKey,queuedPlan} from './focus/sync'
 import {context,linkOf,pomodoro,emptyLink,projection,taskLink,percentage,type Link} from './focus/core'
 import {Analytics,details,taskMinutes} from './focus/stats'
-import {useEffect,useState,useRef,type FormEvent} from 'react'
+import {useEffect,useState,useRef,useMemo,type FormEvent} from 'react'
 import {LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,CodeXml,BriefcaseBusiness,ClipboardList,RotateCcw,Settings,Plus,Clock3,ChevronLeft,ChevronRight,ChevronDown,Flame,Menu,X,Check,Ellipsis,Trash2,Timer,Search,Flag,NotebookPen,CheckCircle2,Sun,Sunset,Moon,Copy} from 'lucide-react'
 import {examFor,firstPhase,phaseLabel,examDateNote} from './exams'
 import {ExamOverview,ExamDetails,ExamPYQs} from './exam-panels'
@@ -125,7 +125,38 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   return ()=>{alive=false;clearTimeout(start);clearInterval(retry);window.removeEventListener('online',flush);window.removeEventListener('s108-queued',flush)}
  },[pendingKey,owner])
 
- const plan={...raw,items:[...raw.items,...projection(focus.data.rows,today,raw.studyZone)]}
+ // Refresh idle views only. Never replace a local draft or a pending offline save.
+ useEffect(()=>{
+  if(modal||offline||conflict||saving||![0,2,20,21,22].includes(page))return
+  let busy=false,disposed=false
+  const safe=()=>!disposed&&navigator.onLine&&document.visibilityState==='visible'&&!saveLock.current&&
+    !localStorage.getItem(pendingKey)&&!document.querySelector('.recovery fieldset,dialog[open],input:focus,textarea:focus,select:focus')
+  async function refresh(){
+   try{
+    if(busy||!safe())return
+   }catch{return}
+   busy=true
+   const since=rev.current
+   try{
+    const r=await fetch('/api/planner?'+new URLSearchParams({owner,since:String(since)}),{cache:'no-store',signal:AbortSignal.timeout(10000)})
+    if(r.status!==200)return
+    const row=await r.json()
+    const result=planner.safeParse(row.data)
+    if(!safe()||rev.current!==since||!result.success||!Number.isSafeInteger(row.version)||row.version<=since)return
+    const date=stamp(new Date(),result.data.studyZone)
+    rev.current=row.version
+    setPlan(normalizePlan(result.data,date))
+    setToday(date)
+    setDay(d=>d===today?date:d)
+   }catch{/* Keep the current plan during network failures. */}
+   finally{busy=false}
+  }
+  const poll=setInterval(refresh,60000)
+  window.addEventListener('focus',refresh)
+  window.addEventListener('online',refresh)
+  return ()=>{disposed=true;clearInterval(poll);window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh)}
+ },[owner,page,pendingKey,modal,offline,conflict,saving,today])
+ const plan=useMemo(()=>({...raw,items:[...raw.items,...projection(focus.data.rows,today,raw.studyZone)]}),[raw,focus.data.rows,today])
  const report={focus,plan,today}
  const [destination,target]=useState<Destination&{key:number}>({link:emptyLink(raw.activeGoalId),tab:0,key:0})
  function openWorld(link:Link,tab=0){
@@ -334,6 +365,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="pairing">
  {focus.ready?<Daily stats={studyStats} target={activeGoal.dailyHours*60} items={items} today={today}/>:<div className="placeholder" role="status">Loading study time…</div>}
  <section className="panel next"><div className="flexline"><b>{run?'Timer in progress':'Next task'}</b><small>{run?.group||next?.group} {next?.minutes&&!run?' · '+duration(next.minutes):''}</small></div>
+  {quietHome&&!run&&<p>Focus timer · {focus.data.state.prefs.focus} min</p>}
  <h3>{run?.title||next?.title||'Ready for a focus session?'}</h3>
  <div className="flexline"><button className="btn primary" disabled={!focus.ready} onClick={()=>run?go(12):next?begin(next):launchFocus(emptyLink(track))}><Timer/>{run?'Open timer':'Start Focus'}</button>
  {last&&!run&&<button className="link" title={last.title} onClick={resume}>Continue studying</button>}
@@ -424,9 +456,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {page===9?<Habits plan={plan} today={today} saving={saving} save={save} error={error}/>:<>
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
- <div className="actions">{page===0&&<button className="btn" aria-pressed={minimal} onClick={()=>setMinimal(!minimal)}>{minimal?'Exit Focus Mode':'Focus Mode'}</button>}{quietHome?null:page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
+ <div className="actions">{page===0&&<button className="btn" aria-pressed={minimal} onClick={()=>{if(!minimal)setDay(today);setMinimal(!minimal)}}>{minimal?'Exit Focus Mode':'Focus Mode'}</button>}{quietHome?null:page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
  {page===23?<Notebook key={track} plan={plan} today={today} saving={saving} save={save}/>:page>=20?<Reports key={track+'-'+page} {...report} page={page}/>:page===19?<Backlog key={track} plan={plan} today={today} saving={saving} save={save} show={show} begin={begin} toggle={toggle}/>:page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- {!quietHome&&page<=18&&<Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
+ {!quietHome&&page<=18&&<Community markInvited={dismissed?undefined:markInvited} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}

@@ -57,6 +57,14 @@ declare
  writer text:=pg_get_functiondef('public.sc_change(uuid,integer,jsonb)'::regprocedure);
 begin
  if strpos(reader,'s.bio,f.accepted,')=0 or strpos(writer,'if op=''request'' then')=0 then raise exception 'Review community RPC definitions';end if;
+ if strpos(reader,$needle$if p->>'compact'='true' then return$needle$)=0 then raise exception 'Review compact community RPC';end if;
+ reader:=replace(reader,$needle$if p->>'compact'='true' then return$needle$,$new$if p->>'compact'='true' then
+   result:=result||jsonb_build_object('circleUpdates',(
+    select count(*) from public.sc_members m join public.sc_circles c on c.id=m.circle
+    join public.sc_posts n on n.circle=c.id
+    where m.member=me and m.role in ('admin','moderator','member') and not m.muted
+     and c.pool=pool_id and n.posted>=now()-interval '7 days' and not public.sc_blocked(me,n.author)));
+   return$new$);
  execute replace(reader,'s.bio,f.accepted,',$new$s.bio,f.accepted,
  case when board='friends' and f.accepted and e.owner is not null then sc_internal.shared_progress(me,s.owner,pool_id,d) end as sharing,$new$);
  execute replace(writer,'if op=''request'' then',$new$if op in ('sharing','cheer') then

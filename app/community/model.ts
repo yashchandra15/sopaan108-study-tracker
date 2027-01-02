@@ -21,7 +21,7 @@ export type Member=Person&{role:Role,mine:boolean,online:boolean,live:{mode:stri
 export type Notice={handle:string,body:string,posted:string}
 export type Challenge={id:string,title:string,kind:'hours'|'cycles'|'days'|'goals'|'collective',target:number}
 export type Room={role:Role,code:string|null,members:Member[],posts:Notice[],challenges:Challenge[]}
-export type Snapshot={invited?:boolean,buddyBoard?:Board,featured?:{id:string,weekly:number},profile:Profile|null,entry:Entry|null,label:string|null,now:number,board:Board,buddiesOnline:number,circles:Circle[],friends:Friend[],students:Person[],blocked:string[],hidden:string[],updates:(Notice&{id:string,name:string})[],room?:Room}
+export type Snapshot={circleUpdates?:number,invited?:boolean,buddyBoard?:Board,featured?:{id:string,weekly:number},profile:Profile|null,entry:Entry|null,label:string|null,now:number,board:Board,buddiesOnline:number,circles:Circle[],friends:Friend[],students:Person[],blocked:string[],hidden:string[],updates:(Notice&{id:string,name:string})[],room?:Room}
 export type Filters={period:keyof typeof periods,metric:keyof typeof metrics,scope:keyof typeof scopes,circle?:string,query:string}
 export type Change=(payload:Record<string,unknown>)=>Promise<boolean>
 export type Context={data:Snapshot,change:Change,go:(n:number)=>void,select:(id:string,page?:number)=>void,circle?:Circle,busy:boolean}

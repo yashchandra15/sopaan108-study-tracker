@@ -40,3 +40,17 @@ export async function POST(req:Request){
  if(error){console.error('Plan creation failed',error.code);return new Response(null,{status:500})}
  return new Response(null,{status:204})
 }
+
+// The account and newer-version filters keep background reads small and private.
+export async function GET(req:Request){
+ const {client,user}=await authenticatedClient()
+ if(!client||!user)return new Response(null,{status:401})
+ const params=new URL(req.url).searchParams
+ const since=Number(params.get('since'))
+ if(params.get('owner')!==user.id)return new Response(null,{status:403})
+ if(!Number.isSafeInteger(since)||since<1)return new Response(null,{status:400})
+ const {data,error}=await client.from('plans').select('data,version').eq('owner',user.id).gt('version',since).maybeSingle()
+ const headers={'Cache-Control':'private, no-store'}
+ if(error)return new Response(null,{status:503,headers})
+ return data?Response.json(data,{headers}):new Response(null,{status:204,headers})
+}

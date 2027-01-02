@@ -9,6 +9,8 @@ declare
  q jsonb:='{"op":"read","scope":"exam","period":"all","metric":"time"}';
  p1 text:='a'||left(replace(u::text,'-',''),15); p2 text:='b'||left(replace(v::text,'-',''),15);
 begin
+ -- Keep the single-day cap fixture on one date when this suite runs near midnight.
+ if (now() at time zone 'Asia/Kolkata')::time < time '00:31' then tm:=tm-3600000;end if;
  foreach who in array array[u,v,w] loop
   insert into auth.users(id) values(who);
   insert into public.plans(owner,data) values(who,jsonb_build_object('goals',jsonb_build_array(jsonb_build_object('id',4,'kind','gate-cse','archived',false,'dailyHours',2,'targetDate',case when who=w then '2161-01-01' else '2162-01-01' end))));

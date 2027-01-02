@@ -238,3 +238,25 @@ test('GATE CSE onboarding and revision/PYQ persistence are user-isolated and ver
  assert.equal((await createPlan(create())).status,204)
  assert.equal(model.examProgress(db.get(owner).data).completed,1)
 })
+
+test('planner refresh restricts reads to a newer version of the authenticated account',async()=>{
+ const {GET}=require(join(root,'app/api/planner/route.ts'))
+ const request=(since,id=owner)=>new Request(url+'/api/planner?owner='+id+'&since='+since)
+ session={client:null,user:null}
+ assert.equal((await GET(request(1))).status,401)
+ let reads=0
+ const query={
+  select(columns){assert.equal(columns,'data,version');return this},
+  eq(k,id){assert.equal(k,'owner');assert.equal(id,owner);return this},
+  gt(k,n){assert.equal(k,'version');this.since=n;return this},
+  async maybeSingle(){return {data:this.since<2?{version:2,data:plan}:null,error:null}}
+ }
+ session={user:{id:owner},client:{from(name){reads++;assert.equal(name,'plans');return query}}}
+ assert.equal((await GET(request(1,photoId))).status,403)
+ assert.equal((await GET(request(0))).status,400)
+ assert.equal(reads,0)
+ assert.equal((await GET(request(2))).status,204)
+ const next=await GET(request(1))
+ assert.equal(next.headers.get('cache-control'),'private, no-store')
+ assert.deepEqual(await next.json(),{version:2,data:JSON.parse(JSON.stringify(plan))})
+})

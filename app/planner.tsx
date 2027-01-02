@@ -35,7 +35,7 @@ const nav=["Dashboard","Weekly timetable","Progress","Goals & notes","All topics
 const icons=[LayoutDashboard,CalendarDays,ChartNoAxesColumn,Target,BookOpen,BookOpen,ClipboardList,ClipboardList,RotateCcw,Flame,BookOpen,Flag,Timer,Users,UsersRound,Trophy,Radio,UserRoundPlus,Medal,ClipboardList,ChartNoAxesColumn,Target,CalendarDays,NotebookPen]
 const sum=(ns:number[])=>ns.reduce((s,n)=>s+n,0)
 const dayName=(s:string)=>fmt(s,{weekday:'short'})
-const longDate=(s:string)=>fmt(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
+const longDate=(s:string)=>fmt(s,{weekday:'long'})+', '+fmt(s,{day:'numeric',month:'long',year:'numeric'})
 const dd=(s:string)=>at(s).getUTCDate()
 const newId=()=>crypto.randomUUID()
 const studied=(i:Item)=>scheduled(i)||i.kind==='Session'
@@ -87,6 +87,8 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const pendingKey=queuedPlan(owner)
  const [offline,setOffline]=useState(''),[conflict,conflicted]=useState(false)
  const focus=useFocus(owner,raw)
+ const [minimal,setMinimal]=useDeviceFlag(owner,'focus-mode')
+ const quietHome=minimal&&page===0
  const [dismissed,dismiss,loadedDismissal]=useDeviceFlag(owner,'getting-started.dismissed')
  const [invited,markInvited]=useState(false)
  const checklist=loadedDismissal&&!dismissed
@@ -309,8 +311,8 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const balance=<Compare items={items} days={days} goal={activeGoal} plan={plan}/>
  const dailySummary=<section className="panel summary"><div className="between"><h2>Daily study time · {percentage(total,activeGoal.dailyHours*60)}%</h2><button className="link" onClick={()=>setModal("manage")}>Edit goal</button></div><div className="graphsum">{duration(total)} <span>of {duration(Math.round(activeGoal.dailyHours*60))} studied · {active?'Today':fmt(day)}</span></div><div className="meter"><i className="bg0" style={{width:Math.min(100,total/(activeGoal.dailyHours*60)*100)+'%'}}/></div></section>
  const agenda=<section className="panel agenda"><div className="between"><h2>{active?"Today’s plan":fmt(day,{weekday:"short",day:"numeric",month:"short"})}{!active&&<button className="link return" onClick={()=>setDay(today)}>Today</button>}</h2><span className="counter">{selected.filter(i=>i.done).length} of {selected.length} done</span></div>{dates}
- {selected.map(i=>row(i,"daily"))}
- {!selected.length&&<div className="empty">No tasks planned for this day.</div>}
+ {selected.filter(i=>!quietHome||!i.done).map(i=>row(i,"daily"))}
+ {(!selected.length||quietHome&&selected.every(i=>i.done))&&<div className="empty">No pending tasks for this day.</div>}
  <button className="addrow" onClick={()=>add()}><Plus size={18}/> Add task</button></section>
  const revision=<section className="panel revisions"><div className="between"><h2>Revision queue</h2><button className="link" onClick={()=>go(8)}>View all</button></div>{queue.slice(0,3).map(i=>row(i,"queue"))}{!queue.length&&<button className="addrow" onClick={()=>add("Revision")}><Plus/> Add revision</button>}</section>
  function overview(){
@@ -328,7 +330,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
   openWorld(link,last.mode==='Stopwatch'?2:last.deep?1:0)
  }
  return <div className="companion">
- <FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>
+ {!quietHome&&<FocusBar title={exam?activeGoal.name+' · '+phaseLabel(firstPhase(exam)??'target'):activeGoal.name} date={activeGoal.targetDate} today={today} events={events} open={setModal}/>}
  <div className="pairing">
  {focus.ready?<Daily stats={studyStats} target={activeGoal.dailyHours*60} items={items} today={today}/>:<div className="placeholder" role="status">Loading study time…</div>}
  <section className="panel next"><div className="flexline"><b>{run?'Timer in progress':'Next task'}</b><small>{run?.group||next?.group} {next?.minutes&&!run?' · '+duration(next.minutes):''}</small></div>
@@ -338,15 +340,17 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {next&&!run&&<button className="link" onClick={()=>show(next)}>View task</button>}
  <button className="link" onClick={()=>queue.length?begin(queue[0]):add('Revision',today)}>{queue.length?'Start revision':'Plan revision'}</button></div></section>
  </div>
- <Recovery key={track} plan={plan} today={today} saving={saving} save={save}/>
- <div className="pairing work"><div className="pile">{agenda}</div><div className="pile">{revision}<Due items={items} today={today} show={show}/></div></div>
+ {!quietHome&&<Recovery key={track} plan={plan} today={today} saving={saving} save={save}/>}
+ <div className="pairing work"><div className="pile">{agenda}</div><div className="pile">{revision}{!quietHome&&<Due items={items} today={today} show={show}/>}</div></div>
+ {!quietHome&&<>
  {checklist&&focus.ready&&<GettingStarted dailyHours={activeGoal.dailyHours} finished={focus.data.rows.some(pomodoro)} invited={invited}
  edit={()=>setModal('manage')} start={()=>openWorld(emptyLink(track))} invite={()=>go(17)} dismiss={()=>dismiss(true)}/>}
  <div className="pairing work"><Chart days={week(today)} items={items} open={jump} goal={activeGoal}/><WeekSummary stats={studyStats} subjects={subjects} target={activeGoal.dailyHours*60} items={items} today={today}/></div>
  {exam&&<ExamOverview compact exam={exam} plan={plan} goal={activeGoal} today={today} open={()=>go(10)} topics={()=>go(4)}/>}
- <Subjects key={track} owner={owner} plan={plan} open={s=>go(4,s)} add={()=>setModal('subject')}/>
+ <Subjects key={'subjects'+track} owner={owner} plan={plan} open={s=>go(4,s)} add={()=>setModal('subject')}/>
  <HabitStrip plan={plan} today={today} open={()=>go(9)}/>
  <div className="pairing work">{balance}<section className="panel"><div className="between"><h2>Mock tests</h2><button className="link" onClick={()=>go(7)}>View all</button></div>{items.filter(i=>i.kind==='Mock test'&&!i.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2).map(i=>row(i,'queue'))}{!items.some(i=>i.kind==='Mock test'&&!i.done)&&<button className="addrow" onClick={()=>add("Mock test")}>Schedule a mock</button>}</section></div>
+ </>}
  </div>}
  function timetable(){
  const scheduledWeek=items.filter(i=>scheduled(i)&&days.includes(i.date))
@@ -383,7 +387,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  const currentWeek=items.filter(i=>scheduled(i)&&days.includes(i.date))
  const addTitle=page>=19?'Add task':page===3?'Add goal':page===7?'Add mock':page===8?'Add revision':page===6?'Add PYQ':page>=4?'Add topic':'Add task'
  const Mood=hour<6||hour>=20?Moon:hour>=17?Sunset:Sun
- return <div className="app">
+ return <div className={quietHome?"app quiet-home":"app"}>
  {menu&&<button className="shade" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
  <aside className={menu?'open':''}>
  <div className="side-brand"><Brand onHome={()=>go(0)}/><ThemeToggle/></div>
@@ -420,9 +424,9 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {page===9?<Habits plan={plan} today={today} saving={saving} save={save} error={error}/>:<>
  <header><div><h1>{page===0?<>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {plan.name.split(' ')[0]}! <Mood className="sun"/></>:page===4?(group!=='All subjects'?group:activeGoal.kind==='gate'?'GATE subjects':exam?'Syllabus':'All topics'):nav[page]}</h1>
  <div className="date"><CalendarDays/>{longDate(today)}</div></div>
- <div className="actions">{page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
+ <div className="actions">{page===0&&<button className="btn" aria-pressed={minimal} onClick={()=>setMinimal(!minimal)}>{minimal?'Exit Focus Mode':'Focus Mode'}</button>}{quietHome?null:page>=13&&page<=18?<button className="btn" onClick={()=>openWorld(emptyLink(track))}><Timer/>Pomodoro World</button>:page===12?<button className="btn" onClick={()=>setModal("manage")}><Target/>Edit goal</button>:<>{page===3?<button className="btn" onClick={()=>add('Note')}><NotebookPen/>Add note</button>:<button className="btn" onClick={()=>add('Session',page===2?day:today)}><Timer/>Log session</button>}<button className="btn primary" onClick={()=>(page===0||page>=19)?add('Task',today):add()}><Plus/>{addTitle}</button></>}</div></header>
  {page===23?<Notebook key={track} plan={plan} today={today} saving={saving} save={save}/>:page>=20?<Reports key={track+'-'+page} {...report} page={page}/>:page===19?<Backlog key={track} plan={plan} today={today} saving={saving} save={save} show={show} begin={begin} toggle={toggle}/>:page>=12?null:page===0?overview():page===1?timetable():page===2?progress():page===10&&exam?<>{exam.tools?.smartPlanner&&<SmartPreparation key={'smart-'+track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save}/>}<ExamDetails key={track} exam={exam} plan={plan} goal={activeGoal} today={today} saving={saving} save={save} topics={()=>go(4)} pyqs={()=>go(6)}/></>:collection()}</>}
- {page<=18&&<Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
+ {!quietHome&&page<=18&&<Community markInvited={checklist?markInvited:undefined} key={owner+'-'+track+'-'+activeGoal.kind+'-'+(activeGoal.examSettings?.year||activeGoal.targetDate.slice(0,4))} owner={owner} goal={activeGoal} focus={focus} page={page} go={go} open={()=>openWorld(emptyLink(track))}/>}
  <World {...report} together={()=>go(16)} savePlan={save} key={track+'-'+destination.key} visible={page===12} destination={destination.link.track===track?destination:{link:emptyLink(track),tab:0}} saving={saving} open={()=>go(12)} store={store} toggle={toggle} show={show}/>
  </div></main>
  {notice&&<div className="toast" role="status"><CheckCircle2/>{notice}</div>}

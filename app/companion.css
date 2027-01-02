@@ -52,3 +52,7 @@ aside .asidefoot{flex-shrink:0}
  .printable,.printable *{background:white!important;color:#222!important;box-shadow:none!important}
  .printable .fw-values{display:grid;grid-template-columns:repeat(3,1fr)}
 }
+.quiet-home aside,.quiet-home .mobile,.quiet-home .datebar,.quiet-home .addrow{display:none}
+.quiet-home main{margin:0}
+.quiet-home .inner{max-width:1040px;padding-block:30px}
+.quiet-home .fw-float{bottom:18px}

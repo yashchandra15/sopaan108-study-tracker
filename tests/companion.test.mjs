@@ -82,3 +82,10 @@ test('report and heatmap agree with midnight split and ignore the future',()=>{
  assert.equal(reporting.weekly(p,rows,'2027-01-02').n,50)
  assert.deepEqual([0,15,60,200,310].map(reporting.intensity),[0,1,2,3,4])
 })
+const {quiet,remindersAt}=require('../app/focus/reminders.ts')
+test('quiet hours across midnight and opt-in reminders',()=>{
+ assert.ok(quiet('00:01','22:00','07:00'));assert.ok(!quiet('07:00','22:00','07:00'))
+ const g=create('custom').goals[0],p=core.initial().state.prefs
+ assert.deepEqual(remindersAt(p,[],g,today,'18:00',90,15),[])
+ assert.equal(remindersAt({...p,streakReminder:true},[],g,today,'18:00',90,15).length,1)
+})

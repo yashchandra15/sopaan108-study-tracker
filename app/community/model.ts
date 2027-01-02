@@ -10,7 +10,7 @@ export function cohortLabel(g:PreparationGoal){
  return [g.kind==='gate-cse'?'GATE CSE':g.kind==='nabard'?'NABARD Grade A':g.kind.toUpperCase(),g.examSettings?.year||g.targetDate.slice(0,4)].join(' · ')
 }
 export type Person={studentId?:string,handle:string,name:string,photo:string,bio?:string}
-export type Friend=Person&{incoming:boolean,accepted:boolean,same:boolean,online:boolean}
+export type Friend=Person&{sharing?:{mine:string[],target?:number,weekly?:number,hours?:number,percent?:number,streak?:number,status?:boolean,cheer?:boolean,sent?:boolean},incoming:boolean,accepted:boolean,same:boolean,online:boolean}
 export type Profile={handle:string,display_name:string,bio:string,photo:string,discoverable:boolean,friends_only:boolean,share_hours:boolean,share_online:boolean,share_subject:boolean,alerts:boolean}
 export type Entry={goal:number,target_ms:number,pool:string,ranked:boolean,variant:string}
 export type Row=Person&{extra?:number,mine:boolean,rank:number|null,move:number|null,score:number,ms:number,today:number,total:number,rounds:number,pomodoros:number,days:number,streak:number,best:number,goal:number,week:number,month:number,weekRounds:number,weekDays:number,goals:number,record:number,challenges:number,last:number|null,active:boolean}

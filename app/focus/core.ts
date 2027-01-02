@@ -15,6 +15,7 @@ const minutes=z.number().int().min(1).max(240)
 export const effects=['None','Rain','Snow','Stars','Fireflies','Particles','Clouds','Leaves','Shooting stars','Sunlight'] as const
 const percent=z.number().int().min(0).max(100)
 const opt=z.boolean().optional()
+const clock=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional()
 export const preferences=z.object({
  rounds:z.number().int().min(1).max(12).optional(),zen:opt,quotes:opt,clockHours:opt,shortcuts:opt,
  accent:z.number().int().min(0).max(8).optional(),effect:z.enum(effects).optional(),intensity:percent.optional(),speed:percent.optional(),
@@ -23,6 +24,7 @@ export const preferences=z.object({
  defaultRoom:roomId.nullable().optional(),overlay:percent.optional(),roomVersion:z.string().uuid().optional(),
  language:z.enum(['en','hi','ca']).optional(),master:percent.optional(),alarmLevel:percent.optional(),
  tone:z.enum(['Chime','Glass','Soft']).optional(),pauseBreak:opt,fade:opt,station:z.enum(['Midnight','Terrace']).optional(),
+ reminderAt:clock,quietFrom:clock,quietUntil:clock,weekdayOnly:opt,mockReminder:opt,revisionReminder:opt,examReminder:opt,streakReminder:opt,reportReminder:opt,
  breakReminder:opt,targetReminder:opt,studyReminder:opt,
  weeklyFreeze:z.array(z.number().int().nonnegative()).max(100).optional(),
  challenges:z.array(z.object({id:z.string().uuid(),track:z.number().int().nonnegative(),name:z.string().trim().min(1).max(70),start:z.string().date(),end:z.string().date(),minutes:z.number().int().min(1).max(525600)}).refine(x=>x.end>=x.start)).max(100).optional(),

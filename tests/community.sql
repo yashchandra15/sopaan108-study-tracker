@@ -64,7 +64,18 @@ begin
  a:=public.sc_read(v,4,q||jsonb_build_object('circle',g,'scope','circle'));
  if a#>>'{room,posts,0,body}' is distinct from 'hello' or a#>>'{board,count}' is distinct from '2' then raise exception 'circle members';end if;
  perform public.sc_change(u,4,jsonb_build_object('op','request','handle',p2));
+ denied:=false;
+ begin perform public.sc_change(u,4,jsonb_build_object('op','sharing','handle',p2,'fields',jsonb_build_array('hours')));
+ exception when raise_exception then denied:=true;end;
+ if not denied then raise exception 'pending buddy';end if;
  perform public.sc_change(v,4,jsonb_build_object('op','accept','handle',p1));
+ perform public.sc_change(v,4,jsonb_build_object('op','sharing','handle',p1,'fields',jsonb_build_array('hours')));
+ a:=public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>'{friends,0,sharing}';
+ if not(a?'hours') or a?'status' or a?'target' or a?'streak' then raise exception 'sharing %',a; end if;
+ perform public.sc_change(v,4,jsonb_build_object('op','sharing','handle',p1,'fields','[]'::jsonb));
+ perform public.sc_change(v,4,jsonb_build_object('op','cheer','handle',p1));
+ a:=public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>'{friends,0,sharing}';
+ if a?'hours' or a->>'cheer' is distinct from 'true' then raise exception 'revocation';end if;
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'friendsOnly',true));
  if public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>>'{board,count}' is distinct from '2' then raise exception 'friends board';end if;
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'ranked',false));

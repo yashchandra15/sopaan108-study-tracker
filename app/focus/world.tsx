@@ -142,7 +142,7 @@ export default function World(props:Props){
  const [revealed,reveal]=useState(''),[drawer,show]=useState(false)
  const quiet=!!run&&isWork(run.mode)&&!!run.since&&prefs.zen!==false&&revealed!==run.id
  const mutedBreak=!!run&&!isWork(run.mode)&&!!prefs.pauseBreak
- useReminders(focus,items,today,target-stats.today,goal.id)
+ useReminders(focus,items,today,target-stats.today,goal,stats.remaining,plan.studyZone)
  const [section,choose]=useState(destination.tab),[selection,pick]=useState(destination.link)
  const [chosen,setPhase]=useState<{mode:Mode|null,token:string}>({mode:null,token:state.token}),[mute,silence]=useState(true)
  const audio=useRef<ReturnType<typeof mixer>|null>(null),panel=useRef<HTMLDivElement>(null),pipRef=useRef<Window|null>(null)

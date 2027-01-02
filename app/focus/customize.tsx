@@ -4,7 +4,8 @@ import {effects,type Settings} from './core'
 import {chime} from './audio'
 import {translate} from './locale'
 import type {Focus} from './sync'
-import {scheduled,type Item} from '../model'
+import {type Item,type PreparationGoal} from '../model'
+import {remindersAt} from './reminders'
 export const accents=[
  ['Sopaan Orange','#ff986e','#b73d17'],['Ocean Blue','#6ec6ff','#185cac'],['Emerald Green','#5de4b4','#007458'],
  ['Royal Purple','#bb9bff','#6237aa'],['Rose Pink','#ff96c2','#ac2059'],['Golden Yellow','#ffdb62','#8c5d00'],
@@ -48,28 +49,36 @@ export function MoreSettings({focus}:{focus:Focus}){
  <label>Alarm<select value={p.tone??'Chime'} onChange={e=>change({tone:e.target.value as Settings['tone']})}><option>Chime</option><option>Glass</option><option>Soft</option></select></label>
  <Range prefs={p} change={change} name="alarmLevel" base={80} title="Alarm volume"/>
  </div><button className="btn" onClick={()=>chime(p)}>Preview alarm</button>
- {([['zen','Collapse panels during focus',true],['quotes','Motivational lines',true],['clockHours','Show hours, minutes and seconds',false],['shortcuts','Keyboard shortcuts',true],['fade','Fade local audio in and out',true],['pauseBreak','Pause audio during breaks',false],['breakReminder','Break ending notifications',true],['targetReminder','Daily goal reminder at 6 pm IST',false],['studyReminder','Scheduled task reminders',false]] as const).map(([k,label,base])=><label key={k} className="fw-check"><input type="checkbox" checked={p[k]??base} onChange={e=>change({[k]:e.target.checked})}/>{label}</label>)}
+ {([['zen','Collapse panels during focus',true],['quotes','Motivational lines',true],['clockHours','Show hours, minutes and seconds',false],['shortcuts','Keyboard shortcuts',true],['fade','Fade local audio in and out',true],['pauseBreak','Pause audio during breaks',false],['breakReminder','Break ending notifications',true],['targetReminder','Incomplete daily goal',false],['revisionReminder','Revision and notebook reviews',false],['mockReminder','Upcoming mocks',false],['examReminder','Exam deadlines',false],['streakReminder','Streak reminder',false],['reportReminder','Weekly report on Mondays',false],['weekdayOnly','Weekdays only',false],['studyReminder','Scheduled task reminders',false]] as const).map(([k,label,base])=><label key={k} className="fw-check"><input type="checkbox" checked={p[k]??base} onChange={e=>change({[k]:e.target.checked})}/>{label}</label>)}
+ <div className="fw-pair">{([['reminderAt','Daily reminder time'],['quietFrom','Quiet hours from'],['quietUntil','Quiet hours until']] as const).map(([key,label])=><label key={key}>{label}<input type="time" value={p[key]??(key==='reminderAt'?'18:00':'')} onChange={e=>change({[key]:e.target.value||undefined})}/></label>)}</div>
+ <p>Set both quiet times to mute reminders overnight. Times use your personal calendar. Timed tasks alert at their scheduled time.</p>
  <p>Reminders run while the app is open. Enable browser notifications for desktop alerts.</p><AppearancePanel prefs={p} change={change}/></>
 }
-export function useReminders(focus:Focus,items:Item[],today:string,left:number,track:number){
+export function useReminders(focus:Focus,items:Item[],today:string,left:number,goal:PreparationGoal,remaining:number,zone='Asia/Kolkata'){
  const {owner,tell}=focus,p=focus.data.state.prefs
  useEffect(()=>{
-  if(!p.studyReminder&&!p.targetReminder)return
+  if(!focus.ready||![p.studyReminder,p.targetReminder,p.revisionReminder,p.mockReminder,p.examReminder,p.streakReminder,p.reportReminder].some(Boolean))return
+  const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone})
+  let alive=true
   function check(){
-   const time=new Date(Date.now()+19800000).toISOString().slice(11,16)
-   const due=items.filter(i=>scheduled(i)&&i.date===today&&!i.done&&i.time===time)
-   const alerts:string[]=[]
-   if(p.studyReminder&&due.length)alerts.push('Study time · '+due.map(i=>i.title).join(', '))
-   if(p.targetReminder&&left>0&&time==='18:00')alerts.push(Math.ceil(left)+' min left to your daily goal')
+   const time=clock.format(Date.now())
+   const alerts=remindersAt(p,items,goal,today,time,left,remaining)
    if(!alerts.length)return
-   const key='s108.reminder.'+owner+'.'+track
-   if(localStorage.getItem(key)===today+time)return
-   localStorage.setItem(key,today+time)
-   const body=alerts.join(' · ');tell(body)
-   if(p.notify&&'Notification' in window&&Notification.permission==='granted'){
-    try{new Notification('Sopaan108',{body})}catch{/* in-app message */}
+   const key='s108.reminder.'+owner+'.'+goal.id
+   function deliver(){
+    if(!alive)return
+    try{
+     if(localStorage.getItem(key)===today+time)return
+     localStorage.setItem(key,today+time)
+    }catch{return}
+    const body=alerts.join(' · ');tell(body)
+    if(p.notify&&'Notification' in window&&Notification.permission==='granted'){
+     try{new Notification('Sopaan108',{body,tag:key})}catch{/* in-app message */}
+    }
    }
+   if(navigator.locks)void navigator.locks.request(key,deliver)
+   else deliver()
   }
-  const task=setInterval(check,20000);check();return ()=>clearInterval(task)
- },[items,p,owner,tell,left,today,track])
+  const task=setInterval(check,20000);check();return ()=>{alive=false;clearInterval(task)}
+ },[items,p,owner,tell,left,today,goal,remaining,zone,focus.ready])
 }

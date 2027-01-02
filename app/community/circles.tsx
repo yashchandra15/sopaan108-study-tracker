@@ -125,25 +125,47 @@ export function Circles({ctx,code,clear,query,update}:{ctx:Context,code:string,c
  {data.hidden.map((id,i)=><button key={id} className="link" onClick={()=>change({op:'unhide',circle:id})}>Unblock circle {i+1} · {id.slice(0,6)}</button>)}</section>
  {circle&&data.room&&<Management ctx={ctx} c={circle} key={circle.id}/>}</>
 }
+import {buddyLists,studentKey} from './model'
 export function Buddies({ctx,query,update}:{ctx:Context,query:string,update:(q:string)=>void}){
  const {data,change}=ctx
+ const {matches,others}=buddyLists(data,query.replace(/^@/,'').trim().length>=2)
  function card(p:Person){
-  const f=data.friends.find(x=>x.handle===p.handle)
+  const f=data.friends.find(x=>studentKey(x)===studentKey(p)),shared=f?.sharing
   function act(op:string){return change({op,handle:p.handle})}
   return <div key={p.handle} className="sc-tile"><Identity person={p} online={f?.online}/><p>{p.bio}</p>
-  <div className="sc-actions">{!f?<button onClick={()=>act('request')}>Send request</button>:<>
-  {!f.accepted&&f.incoming&&<button onClick={()=>act('accept')}>Accept request</button>}
-  <button onClick={()=>act('removeFriend')}>{f.accepted?'Remove buddy':f.incoming?'Decline':'Cancel request'}</button></>}
+  <div className="sc-actions">{!f?<button onClick={()=>act('request')}>Add Buddy</button>:<>
+  <strong>{f.accepted?'Already Buddies':f.incoming?'Incoming request':'Request Sent'}</strong>
+  {!f.accepted&&f.incoming&&<button onClick={()=>act('accept')}>Accept Request</button>}
+  <button onClick={()=>{if(!f.accepted||confirm("Remove this buddy?"))void act("removeFriend")}}>{f.accepted?'Remove buddy':f.incoming?'Decline':'Cancel request'}</button></>}
   <Report change={change} handle={p.handle}/>
   <button onClick={()=>{if(confirm('Block @'+p.handle+' and remove any friendship?'))void act('block')}}>Block</button></div>
+  {f?.accepted&&f.same&&shared&&<>
+   {shared.cheer&&<p>🌟 Your buddy is cheering you on today!</p>}
+   <div className="sc-actions">
+    {shared.hours!=null&&<span>Today · {time(shared.hours)}</span>}
+    {shared.target!=null&&<span>Daily goal · {time(shared.target)}</span>}
+    {shared.percent!=null&&<span>{shared.percent}% complete</span>}
+    {shared.weekly!=null&&<span>Weekly goal · {time(shared.weekly)}</span>}
+    {shared.status!=null&&<span>{shared.status?'Focusing':'Away from timer'}</span>}
+    {shared.streak!=null&&<span>Streak · {quantity(shared.streak,'day')}</span>}
+    <button disabled={ctx.busy||shared.sent} onClick={()=>act('cheer')}>{shared.sent?'Cheered today':'Send encouragement'}</button>
+   </div>
+   <details className="sc-fold"><summary>What I share with @{p.handle}</summary>
+   <p>Optional, for this exam only. Enable hours or online status in Profile & privacy first. Time and streaks follow Rank Board rules.</p>
+   {Object.entries({target:'Daily target',hours:'Timer hours',percent:'Daily completion',streak:'Study streak',status:'Focus status',weekly:'Weekly goal'}).map(([key,name])=>{
+    const enabled=shared.mine.includes(key)
+    return <label className="checklabel" key={key}><input type="checkbox" checked={enabled} disabled={ctx.busy||(!enabled&&!(key==='status'?data.profile?.share_online:data.profile?.share_hours))} onChange={()=>change({op:'sharing',handle:p.handle,fields:enabled?shared.mine.filter(x=>x!==key):[...shared.mine,key]})}/>{name}</label>
+   })}
+   <button className="link" disabled={ctx.busy||!shared.mine.length} onClick={()=>change({op:'sharing',handle:p.handle,fields:[]})}>Stop sharing</button></details>
+  </>}
   {f?.accepted&&f.same&&data.circles.some(c=>c.role)&&<form className="fw-line" onSubmit={e=>{e.preventDefault();void change({op:'invite',circle:new FormData(e.currentTarget).get('circle'),handle:p.handle})}}>
   <select aria-label="Circle invitation" name="circle">{data.circles.filter(c=>c.role).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="btn">Invite</button></form>}</div>
  }
  return <><section className="panel"><h2>Find study buddies</h2><Search key={query} query={query} update={update} students/>
  <small>Search by name or @username in your exam, stream and target year. Enter at least two characters.</small>
  {query&&(query.replace(/^@/,'').trim().length<2?<p role="status">Enter at least two characters after the optional @.</p>:
- <div className="sc-grid">{data.students.map(card)}{!data.students.length&&<p role="status">No matches among searchable profiles in your group. Your own profile and private profiles are excluded.</p>}</div>)}
- <h2>My buddies & requests</h2><div className="sc-grid">{data.friends.map(card)}</div>
+ <div className="sc-grid">{matches.map(card)}{!data.students.length&&<p role="status">No matches among searchable profiles in your group. Your own profile and private profiles are excluded.</p>}</div>)}
+ <h2>My buddies & requests</h2><div className="sc-grid">{others.map(card)}</div>
  {!data.friends.length&&<p>Search by username or display name, or meet someone in a circle.</p>}
  {data.blocked.map(h=><button className="link" key={h} onClick={()=>change({op:'unblock',handle:h})}>Unblock @{h}</button>)}</section>
  <section className="panel"><h2>Buddies Rank Board</h2><RankTable board={data.board} invite={<button className="btn" onClick={()=>document.getElementById('buddy-search')?.focus()}>Invite a buddy</button>}/></section><Activity board={data.board}/></>

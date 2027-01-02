@@ -27,7 +27,7 @@ export function SidebarSection({owner,title,children}:{owner:string,title:string
  const id=useId()
  const [collapsed,save]=useDeviceFlag(owner,'nav.'+title)
  return <>
-  <small><button className="nav-toggle" aria-expanded={!collapsed} aria-controls={id} onClick={()=>save(!collapsed)}>{title}<ChevronDown/></button></small>
+  <small><button className="nav-toggle" aria-label={(collapsed?'Expand ':'Collapse ')+title} title={(collapsed?'Expand ':'Collapse ')+title} aria-expanded={!collapsed} aria-controls={id} onClick={()=>save(!collapsed)}>{title}<ChevronDown/></button></small>
   <div id={id} hidden={collapsed}>{children}</div>
  </>
 }

@@ -9,6 +9,8 @@ declare
  q jsonb:='{"op":"read","scope":"exam","period":"all","metric":"time"}';
  p1 text:='a'||left(replace(u::text,'-',''),15); p2 text:='b'||left(replace(v::text,'-',''),15);
 begin
+ -- Keep the single-day cap fixture on one date when this suite runs near midnight.
+ if (now() at time zone 'Asia/Kolkata')::time < time '00:31' then tm:=tm-3600000;end if;
  foreach who in array array[u,v,w] loop
   insert into auth.users(id) values(who);
   insert into public.plans(owner,data) values(who,jsonb_build_object('goals',jsonb_build_array(jsonb_build_object('id',4,'kind','gate-cse','archived',false,'dailyHours',2,'targetDate',case when who=w then '2161-01-01' else '2162-01-01' end))));
@@ -34,6 +36,18 @@ begin
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2));
  a:=public.sc_read(u,4,q);
  if (a#>>'{board,count}')::int is distinct from 2 or a#>>'{board,rows,1,rank}' is distinct from '1' or a#>>'{board,mine,ms}' is distinct from '1500000' or a#>>'{board,mine,pomodoros}' is distinct from '1' or a::text like '%secret-note%' then raise exception 'aggregate, privacy, year or tie error';end if;
+ -- Synthetic day totals in this rollback-only test isolate aggregation from timer validation.
+ begin
+  update public.sc_credits set ms=63000000 where owner=u;
+  a:=public.sc_read(u,4,q);
+  if a#>>'{board,mine,ms}' is distinct from '57600000' then raise exception 'cap'; end if;
+  update public.sc_credits set ms=899999 where owner=u;
+  if public.sc_read(u,4,q)#>>'{board,mine,days}' is distinct from '0' then raise exception 'short streak'; end if;
+  update public.sc_credits set ms=900000 where owner=u;
+  if public.sc_read(u,4,q)#>>'{board,mine,days}' is distinct from '1' then raise exception 'threshold'; end if;
+  raise sqlstate 'T0001';
+ exception when sqlstate 'T0001' then null;
+ end;
  g:=(public.sc_change(u,4,'{"op":"create","name":"Testing","description":"","private":true,"photo":"","hours":10}')->>'circle')::uuid;
  if jsonb_array_length(public.sc_read(v,4,q)->'circles')<>0 then raise exception 'private discovery';end if;
  begin perform public.sc_read(v,4,q||jsonb_build_object('circle',g));exception when raise_exception then denied:=true;end;
@@ -50,9 +64,22 @@ begin
  perform public.sc_change(v,4,jsonb_build_object('circle',g,'op','post','body','hello'));
  perform public.sc_change(u,4,jsonb_build_object('circle',g,'op','schedule'));
  a:=public.sc_read(v,4,q||jsonb_build_object('circle',g,'scope','circle'));
+ if public.sc_read(u,4,q||'{"compact":true}'::jsonb)->>'circleUpdates' is distinct from '1' then raise exception 'missing circle update';end if;
+ if public.sc_read(w,4,q||'{"compact":true}'::jsonb)->>'circleUpdates'='1' then raise exception 'unrelated circle activity';end if;
  if a#>>'{room,posts,0,body}' is distinct from 'hello' or a#>>'{board,count}' is distinct from '2' then raise exception 'circle members';end if;
  perform public.sc_change(u,4,jsonb_build_object('op','request','handle',p2));
+ denied:=false;
+ begin perform public.sc_change(u,4,jsonb_build_object('op','sharing','handle',p2,'fields',jsonb_build_array('hours')));
+ exception when raise_exception then denied:=true;end;
+ if not denied then raise exception 'pending buddy';end if;
  perform public.sc_change(v,4,jsonb_build_object('op','accept','handle',p1));
+ perform public.sc_change(v,4,jsonb_build_object('op','sharing','handle',p1,'fields',jsonb_build_array('hours')));
+ a:=public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>'{friends,0,sharing}';
+ if not(a?'hours') or a?'status' or a?'target' or a?'streak' then raise exception 'sharing %',a; end if;
+ perform public.sc_change(v,4,jsonb_build_object('op','sharing','handle',p1,'fields','[]'::jsonb));
+ perform public.sc_change(v,4,jsonb_build_object('op','cheer','handle',p1));
+ a:=public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>'{friends,0,sharing}';
+ if a?'hours' or a->>'cheer' is distinct from 'true' then raise exception 'revocation';end if;
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'friendsOnly',true));
  if public.sc_read(u,4,q||'{"scope":"friends"}'::jsonb)#>>'{board,count}' is distinct from '2' then raise exception 'friends board';end if;
  perform public.sc_change(v,4,settings||jsonb_build_object('handle',p2,'ranked',false));

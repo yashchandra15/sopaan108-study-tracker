@@ -14,6 +14,7 @@ import {History,Picker,Tasks,type Actions} from './records'
 import {Analytics,Challenges,details,Grid,Meter,type ReportProps} from './stats'
 import {type Focus} from './sync'
 
+import {quantity} from '../metrics'
 const tabs=['Focus Timer','Deep Work','Stopwatch','Focus Tasks','Focus Rooms','Sound Studio','Challenges','Focus Analytics','Session History','Settings']
 const icons=[Timer,Brain,Watch,ListChecks,Mountain,SlidersHorizontal,Trophy,ChartColumn,Past,Settings2]
 const preset=[['Quick Focus',15,5],['Classic Pomodoro',25,5],['Extended Focus',50,10],['Deep Work',90,15]] as const
@@ -41,7 +42,7 @@ function Float({focus,open,pipRef}:{focus:Focus,open:()=>void,pipRef:RefObject<W
 }
 function closeWindow(ref:RefObject<Window|null>){ref.current?.close()}
 type PiP=Window&{documentPictureInPicture?:{requestWindow:(o:{width:number,height:number})=>Promise<Window>}}
-function Clock({focus,mode,link,panel,pipRef}:{focus:Focus,mode:Mode,link:Link,panel:RefObject<HTMLDivElement|null>,pipRef:RefObject<Window|null>}){
+function Clock({focus,mode,link,panel,pipRef,deep}:{deep:boolean,focus:Focus,mode:Mode,link:Link,panel:RefObject<HTMLDivElement|null>,pipRef:RefObject<Window|null>}){
  const {run:r,round,prefs}=focus.data.state,n=useClock(r),planned=r?.planned??lengthFor(mode,prefs)
  const t=translate(prefs),cycles=prefs.rounds??4
  const text=digits(planned?planned-n:n,prefs.clockHours),progress=planned?n/planned:(n/minute)%1
@@ -50,7 +51,7 @@ function Clock({focus,mode,link,panel,pipRef}:{focus:Focus,mode:Mode,link:Link,p
  useEffect(()=>{const id=setTimeout(()=>setSupported('documentPictureInPicture' in window),0);return ()=>clearTimeout(id)},[])
  function toggle(){
   try{unlock()}catch{/* no audio */}
-  void focus.send(r?{type:'control',action:r.since?'pause':'resume'}:{type:'start',mode,link})
+  void focus.send(r?{type:'control',action:r.since?'pause':'resume'}:{type:'start',mode,link,deep})
  }
  function reset(){if(r&&(!isWork(mode)||confirm('Discard this session without saving time?')))void focus.send({type:'control',action:'reset'})}
  const fullscreen=async()=>{
@@ -141,7 +142,7 @@ export default function World(props:Props){
  const [revealed,reveal]=useState(''),[drawer,show]=useState(false)
  const quiet=!!run&&isWork(run.mode)&&!!run.since&&prefs.zen!==false&&revealed!==run.id
  const mutedBreak=!!run&&!isWork(run.mode)&&!!prefs.pauseBreak
- useReminders(focus,items,today,target-stats.today,goal.id)
+ useReminders(focus,items,today,target-stats.today,goal,stats.remaining,plan.studyZone)
  const [section,choose]=useState(destination.tab),[selection,pick]=useState(destination.link)
  const [chosen,setPhase]=useState<{mode:Mode|null,token:string}>({mode:null,token:state.token}),[mute,silence]=useState(true)
  const audio=useRef<ReturnType<typeof mixer>|null>(null),panel=useRef<HTMLDivElement>(null),pipRef=useRef<Window|null>(null)
@@ -162,10 +163,10 @@ export default function World(props:Props){
  const {tell,confirmed,ready}=focus
  const previous=useRef<string[]|null>(null)
  useEffect(()=>{
-  const earned=rewards(confirmed.rows.filter(r=>r.track===plan.activeGoalId),today).badges.filter(b=>b[2]).map(b=>b[0])
+  const earned=rewards(confirmed.rows.filter(r=>r.track===plan.activeGoalId),today,plan.streakMinutes,plan.studyZone).badges.filter(b=>b[2]).map(b=>b[0])
   if(previous.current&&confirmed.revision>1){const added=earned.filter(b=>!previous.current!.includes(b));if(added.length)tell('Achievement unlocked · '+added.join(' + '))}
   if(ready&&confirmed.revision>0)previous.current=earned
- },[confirmed,tell,ready,plan.activeGoalId,today])
+ },[confirmed,tell,ready,plan.activeGoalId,today,plan.streakMinutes,plan.studyZone])
  useEffect(()=>()=>{audio.current?.stop();closeWindow(pipRef)},[focus.owner,pipRef])
  useEffect(()=>{
   if(mute||mutedBreak){audio.current?.stop();return}
@@ -199,7 +200,7 @@ export default function World(props:Props){
  {run&&(!visible||!timer)&&<Float pipRef={pipRef} focus={focus} open={()=>{choose(run.mode==='Stopwatch'?2:0);if(!visible)props.open(link)}}/>}
  {visible&&<div lang={prefs.language||'en'} className={'fw pw-world '+(quiet&&timer?'pw-zen':'')} style={appearance(prefs)}>
  <div className="fw-nav">{tabs.map((name,k)=>{const Icon=icons[k];return <button key={name} aria-pressed={section===k} onClick={()=>tab(k)}><Icon/>{t(name)}</button>})}</div>
- <div className="fw-line fw-status"><small>{goal.name} · {duration(target)} daily · {stats.todayCycles} Pomodoros</small>{props.together&&<button className="link" onClick={props.together}>Focus Together</button>}<small role="status">{focus.status}</small></div>
+ <div className="fw-line fw-status"><small>{goal.name} · {duration(target)} daily · {quantity(stats.todayCycles,'Pomodoro')}</small>{props.together&&<button className="link" onClick={props.together}>Focus Together</button>}<small role="status">{focus.status}</small></div>
  {!focus.ready?<p>{focus.status}</p>:timer?<div className="fw-layout">
  <div className="fw-stack">
  <div ref={panel} className={'fw-scene '+(prefs.motion&&!prefs.lite?'fw-motion':'')}>
@@ -208,7 +209,7 @@ export default function World(props:Props){
  <div className="fw-roomname"><Mountain/>{photo.active?'My room':rooms[prefs.room]}</div>
  {mode!=='Stopwatch'?<div className="fw-phases">{modes.slice(0,3).map(m=><button key={m} disabled={!!run} aria-pressed={mode===m} onClick={()=>select(m)}>{t(m)}{m==='Focus'?' · '+stats.todayCycles:''}</button>)}</div>:<b>Stopwatch</b>}
  {run&&<b className="pw-running">{run.title}</b>}
- <Clock focus={focus} mode={mode} link={link} panel={panel} pipRef={pipRef}/>
+ <Clock deep={section===1} focus={focus} mode={mode} link={link} panel={panel} pipRef={pipRef}/>
  {prefs.quotes!==false&&!quiet&&<small className="pw-quote">{t(['One small step is enough to begin.','Give this task your next few minutes.','Take a breath. Begin again.'][stats.todayCycles%3])}</small>}
  {run&&prefs.zen!==false&&isWork(run.mode)&&!!run.since&&<button className="pw-reveal" onClick={()=>reveal(quiet?run.id:'')}>{t(quiet?'Show controls':'Hide controls')}</button>}
  <div className="fw-foot"><button onClick={()=>play()}>{mute?<VolumeX/>:<Volume2/>}{t(mute?'Play ambience':'Mute mix')}</button><RoomPicker focus={focus} photo={photo}/></div>

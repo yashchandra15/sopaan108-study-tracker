@@ -242,10 +242,10 @@ test('guest import is scoped, preserves fractions, skips repeats and cannot gran
  assert.throws(()=>preview({...file,rows:[{...s,spans:[[at,at+100000]]}]},other,[],date))
  assert.throws(()=>preview({...file,items:[{...item,id:'focus:fake'}]},other,[],date))
 })
-test('study goal meter displays two decimal places where needed',()=>{
+test('study goal meter displays one decimal place where needed',()=>{
  const react=require('react'),{renderToStaticMarkup}=require('react-dom/server')
  const {Meter}=require('../app/focus/stats.tsx')
- assert.match(renderToStaticMarkup(react.createElement(Meter,{name:'Daily',value:50,max:240})),/20.83%/)
+ assert.match(renderToStaticMarkup(react.createElement(Meter,{name:'Daily',value:50,max:240})),/20\.8%/)
 })
 test('offline shell caches guest assets and audio ranges while bypassing private APIs',async()=>{
  const {runInNewContext}=await import('node:vm')

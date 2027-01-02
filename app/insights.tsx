@@ -1,17 +1,18 @@
+import {countdown} from './metrics'
 import {useState} from 'react'
 import {Bell, CalendarPlus, ChevronRight, Pencil, Plus, Trash2, Hourglass, TrendingUp, ListChecks, Check, RotateCcw} from 'lucide-react'
 import {fmt,mistakeTags,shift,type Item,type Mistake} from './model'
 import {intervals,results,scorePercent,calendar,reminders,diffDays} from './study'
 
 export function FocusBar({title,date,today,events,open}:{title:string,date:string,today:string,events:ReturnType<typeof reminders>,open:(m:string)=>void}){
- const days=diffDays(date,today)
+ const days=countdown(date,today)
  const late=events.filter(e=>e.date<today).length
  const due=events.filter(e=>e.date===today).length
  const soon=events.filter(e=>e.date>today&&e.date<=shift(today,7)).length
  const summary=[late&&late+' overdue',due&&due+' today',soon&&soon+' in next 7 days'].filter(Boolean).join(' · ')
  return <div className="focusbar panel">
   <button className="c0" onClick={()=>open('exam')}><span className="focus-icon"><Hourglass/></span><span><b>{title}</b><small>{fmt(date,{day:'numeric',month:'short',year:'numeric'})}</small></span>
-  <span className="remaining">{days>0?days+(days===1?' day':' days')+' left':days===0?'Target today':'Target passed'}</span><Pencil/></button>
+  <span className="remaining">{days}</span><Pencil/></button>
   <button className="c1" onClick={()=>open('alerts')}><span className="focus-icon"><Bell/></span><span><b>Reminders</b><small>{summary||'Nothing due this week'}</small></span><ChevronRight/></button>
  </div>
 }

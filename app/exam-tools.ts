@@ -1,9 +1,10 @@
 import {examFor,type ExamCatalogEntry} from './exams'
-import {at,blank,goalItems,scheduled,shift,streak,type Item,type PreparationGoal,type UniversalPlan} from './model'
+import {daysBetween} from './metrics'
+import {blank,goalItems,scheduled,shift,streak,type Item,type PreparationGoal,type UniversalPlan} from './model'
 
 export function topicMeta(exam:ExamCatalogEntry,i:Item){
  const subject=exam.subjects.find(s=>s.name===i.group)
- const topic=subject?.topics.find(t=>exam.id+':'+t.id===i.syllabusTopicId||(!i.syllabusTopicId&&t.title.toLowerCase()===i.title.toLowerCase()))
+ const topic=subject?.topics.find(t=>exam.id+':'+t.id===i.syllabusTopicId)
  return {subject,topic,priority:i.topicDetails?.priority??topic?.priority??'Normal',difficulty:i.topicDetails?.difficulty??topic?.difficulty??'Moderate'}
 }
 export function topicRevision(items:Item[],i:Item,today:string){
@@ -44,7 +45,7 @@ export function rankTopic(exam:ExamCatalogEntry,items:Item[],i:Item){
 export function smartPlan(plan:UniversalPlan,goal:PreparationGoal,today:string,dailyHours:number,horizon:number,sessionMinutes:number){
  const exam=examFor(goal.kind)
  if(!exam?.tools?.smartPlanner||!Number.isFinite(dailyHours)||dailyHours<=0||dailyHours>24||!Number.isInteger(horizon)||horizon<1||horizon>366||!Number.isInteger(sessionMinutes)||sessionMinutes<15||sessionMinutes>240)return {plan,scheduledCount:0,deferred:0,days:0}
- const items=goalItems(plan,goal.id),days=Math.max(0,Math.min(horizon,Math.ceil((at(goal.targetDate).getTime()-at(today).getTime())/86400000)))
+ const items=goalItems(plan,goal.id),days=Math.max(0,Math.min(horizon,daysBetween(goal.targetDate,today)))
  // Generate real practice tasks for completed syllabus topics whose PYQ work is still pending.
  const proposed=items.filter(i=>i.kind==='Topic'&&i.done&&goal.subjects.includes(i.group)&&!i.topicDetails?.pyqReady&&!items.some(p=>p.kind==='PYQ'&&p.relatedTopicId===i.id)).map(i=>({...blank('PYQ',goal.id,'','pyq-'+i.id),title:('PYQ practice: '+i.title).slice(0,140),group:i.group,relatedTopicId:i.id,priority:i.priority,minutes:Math.min(45,sessionMinutes)}))
  const candidates=[...items,...proposed].filter(i=>!i.done&&goal.subjects.includes(i.group)&&((i.kind==='Topic'&&!i.date)||(i.kind==='PYQ'&&!i.date))).sort((a,b)=>rankTopic(exam,items,b)-rankTopic(exam,items,a)||a.id.localeCompare(b.id))
@@ -65,5 +66,5 @@ export function analytics(plan:UniversalPlan,goal:PreparationGoal,today:string,d
  const items=goalItems(plan,goal.id),dates=Array.from({length:days},(_,i)=>shift(today,i-days+1))
  const hours=dates.map(date=>({date,minutes:items.filter(i=>i.done===date&&(scheduled(i)||i.kind==='Session')).reduce((n,i)=>n+i.actual,0)}))
  const revisions=items.filter(i=>i.kind==='Revision')
- return {hours,pyq:pyqTotals(items),subjects:goal.subjects.map(name=>({name,...subjectAccuracy(items,name),weak:weakScore(items,name)})),revisionTotal:revisions.length,revisionDone:revisions.filter(i=>i.done).length,streak:streak(items,today)}
+ return {hours,pyq:pyqTotals(items),subjects:goal.subjects.map(name=>({name,...subjectAccuracy(items,name),weak:weakScore(items,name)})),revisionTotal:revisions.length,revisionDone:revisions.filter(i=>i.done).length,streak:streak(items,today,plan.streakMinutes)}
 }

@@ -20,7 +20,7 @@ function bundle(plan:UniversalPlan,snapshot:Snapshot,owner:string,today:string){
  const {id,name,taskOrder}=selectedGoal(plan),{prefs,breaks}=snapshot.state
  const rows=snapshot.rows.filter(r=>r.track===id)
  const items=goalItems(plan).filter(i=>!i.id.startsWith('focus:')&&(scheduled(i)||i.kind==='Session'))
- return {format:'s108-focus-1',track:id,name,items,rows,order:taskOrder,links:library(owner),rewards:rewards(rows,today),
+ return {format:'s108-focus-1',track:id,name,items,rows,order:taskOrder,links:library(owner),rewards:rewards(rows,today,plan.streakMinutes,plan.studyZone),
  breaks:Object.fromEntries(Object.entries(breaks||{}).filter(([k])=>k.startsWith(id+'|'))),
  prefs:{...prefs,targets:prefs.targets[id]?{[id]:prefs.targets[id]}:{},weeklyFreeze:prefs.weeklyFreeze?.filter(k=>k===id),challenges:prefs.challenges?.filter(c=>c.track===id)}}
 }
@@ -41,7 +41,7 @@ export function preview(input:unknown,plan:UniversalPlan,rows:Session[],today:st
   while(index<recorded.length&&recorded[index].end<=s.start)index++
   if(known.has(s.id)||s.start<previous||recorded[index]?.start<s.end){skipped++;continue}
   previous=s.end;known.add(s.id)
-  for(const [d,ms] of pieces(s)){
+  for(const [d,ms] of pieces(s,plan.studyZone)){
    const id='import:'+s.id+':'+d
    if(ids.has(id)){skipped++;continue}
    if(d>today)throw Error('Future session')

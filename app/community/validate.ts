@@ -9,6 +9,8 @@ const read=z.object({op:z.literal('read'),scope:z.enum(['exam','friends','circle
  p.scope==='friends'?{...p,query:p.query.replace(/^@/,'').trim()}:p
 )
 const write=z.union([
+ z.object({op:z.literal('sharing'),...person,fields:z.array(z.enum(['target','weekly','hours','percent','streak','status'])).max(6)}),
+ z.object({op:z.literal('cheer'),...person}),
  z.object({op:z.literal('profile'),handle,name:label(42),photo,bio:label(180,0),variant:z.string().trim().toLowerCase().max(42).regex(/^[\p{L}\p{N} .+_-]*$/u).transform(v=>v.replace(/\s+/g,' ')),discoverable:flag,friendsOnly:flag,hours:flag,online:flag,subject:flag,ranked:flag,alerts:flag}),
  z.object({op:z.literal('create'),...details}),
  z.object({op:z.literal('update'),...circle,...details}),

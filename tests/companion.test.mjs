@@ -103,3 +103,10 @@ test('a replayed 50-minute session updates every personal total once and leaves 
  const report=reporting.weekly(p,rows,today)
  assert.deepEqual([report.n,report.tasks,report.cycles,task.done],[50,0,1,''])
 })
+test('trailing year includes leap day and cleared reminder fields survive sync',()=>{
+ assert.equal(m.trailingYear('2024-02-29'),'2023-03-01')
+ assert.equal(m.trailingYear('2025-02-28'),'2024-02-29')
+ const saved=core.preferences.partial().parse(JSON.parse(JSON.stringify({quietFrom:'',quietUntil:''})))
+ assert.deepEqual(saved,{quietFrom:'',quietUntil:''})
+ assert.equal(core.preferences.partial().safeParse({quietFrom:'25:99'}).success,false)
+})

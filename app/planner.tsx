@@ -372,8 +372,8 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  {next&&!run&&<button className="link" onClick={()=>show(next)}>View task</button>}
  <button className="link" onClick={()=>queue.length?begin(queue[0]):add('Revision',today)}>{queue.length?'Start revision':'Plan revision'}</button></div></section>
  </div>
- {!quietHome&&<Recovery key={track} plan={plan} today={today} saving={saving} save={save}/>}
  <div className="pairing work"><div className="pile">{agenda}</div><div className="pile">{revision}{!quietHome&&<Due items={items} today={today} show={show}/>}</div></div>
+ {!quietHome&&<Recovery key={track} plan={plan} today={today} saving={saving} save={save}/>}
  {!quietHome&&<>
  {checklist&&focus.ready&&<GettingStarted dailyHours={activeGoal.dailyHours} finished={focus.data.rows.some(pomodoro)} invited={invited}
  edit={()=>setModal('manage')} start={()=>openWorld(emptyLink(track))} invite={()=>go(17)} dismiss={()=>dismiss(true)}/>}
@@ -444,7 +444,7 @@ export default function Planner({owner,initial,version,todayKey,hour}:{owner:str
  <div className="asidefoot">
  <details className="help"><summary>Help & support</summary><p>Choose a goal, add tasks and use Start Focus to log time. Mark finished topics separately. Open Settings to change your study day or profile.</p><a href="/privacy">Privacy & contact</a></details>
  <SignOut disabled={saving}/>
- <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count} day study streak</strong></div>
+ <button className="streak" onClick={()=>{setDay(today);go(2)}}><div><Flame fill="#ff7d36" stroke="#ff682a"/><strong>{count}-day study streak</strong></div>
  <span>{count?'Aise hi chalte raho!':'Aaj se shuru karo!'}</span>
  <div className="dots">{week(today).map(d=><span key={d} className={d<=today&&studyStats.dates.has(d)?'hit':d===today?'now':''}>{dayName(d)[0]}</span>)}</div></button>
  <button className="profile" title="Profile and settings" onClick={()=>{setMenu(false);setModal('settings')}}><span className="avatar">{plan.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span><b>{plan.name}</b><small>{activeGoal.name}</small></span><Settings/></button></div></aside>

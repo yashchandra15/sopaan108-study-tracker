@@ -15,7 +15,7 @@ const minutes=z.number().int().min(1).max(240)
 export const effects=['None','Rain','Snow','Stars','Fireflies','Particles','Clouds','Leaves','Shooting stars','Sunlight'] as const
 const percent=z.number().int().min(0).max(100)
 const opt=z.boolean().optional()
-const clock=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional()
+const clock=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).or(z.literal('')).optional()
 export const preferences=z.object({
  rounds:z.number().int().min(1).max(12).optional(),zen:opt,quotes:opt,clockHours:opt,shortcuts:opt,
  accent:z.number().int().min(0).max(8).optional(),effect:z.enum(effects).optional(),intensity:percent.optional(),speed:percent.optional(),

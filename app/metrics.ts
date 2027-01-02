@@ -41,3 +41,11 @@ export function countdown(date:string,today:string){
  const n=daysBetween(date,today)
  return n>0?quantity(n,'day')+' left':n===0?'Target today':'Target passed'
 }
+
+export function trailingYear(today:string){
+ const prior=new Date(today)
+ prior.setUTCFullYear(prior.getUTCFullYear()-1)
+ // Feb 29 rolls forward to March 1 in the previous non-leap year.
+ if(!today.endsWith('-02-29'))prior.setUTCDate(prior.getUTCDate()+1)
+ return prior.toISOString().slice(0,10)
+}
